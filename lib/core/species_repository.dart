@@ -19,7 +19,14 @@ class Species {
     this.eliteMoves = const <String>[],
     this.familyId,
     this.stage = 0,
+    this.megaOf,
   });
+
+  /// Squelette.
+  final String? megaOf;
+
+  /// Squelette.
+  bool get isMega => false;
 
   /// Numéro du Pokédex national.
   final int dex;
@@ -115,6 +122,12 @@ class SpeciesRepository {
       });
     return members;
   }
+
+  /// Squelette.
+  List<Species> megasOf(Species species) => const <Species>[];
+
+  /// Squelette.
+  Species baseOf(Species species) => species;
 
   /// Espèce de base portant le numéro [dex], ou `null` si inconnu.
   Species? findByDex(int dex) {

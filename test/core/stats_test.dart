@@ -36,4 +36,16 @@ void main() {
     expect(() => cpm(0.5), throwsArgumentError);
     expect(() => cpm(10.3), throwsArgumentError);
   });
+
+  test('niveau le plus haut sous un plafond de PC (méga en Super méga)', () {
+    // Méga-Dracaufeu X 273/213/186, IV 0/15/15 : niveau 14, 1 460 PC,
+    // vérifié par un calcul indépendant.
+    const base = BaseStats(273, 213, 186);
+    const iv = Iv(0, 15, 15);
+    expect(levelUnderCap(base, iv, 1500), 14);
+    expect(computeCp(base, iv, 14), 1460);
+    // Sans limite : le niveau maximal.
+    expect(levelUnderCap(base, iv, 10000), 50);
+    expect(levelUnderCap(base, iv, 10000, maxLevel: 51), 51);
+  });
 }

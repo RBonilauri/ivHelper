@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ivhelper/core/league.dart';
 import 'package:ivhelper/core/meta.dart';
 import 'package:ivhelper/core/poke_type.dart';
+import 'package:ivhelper/core/species_repository.dart';
+import 'package:ivhelper/core/stats.dart';
 
 import '../support/fake_meta.dart';
 
@@ -58,5 +61,90 @@ void main() {
   test('ligue méta depuis la clé de ligue', () {
     expect(MetaLeague.fromKey('ultra'), MetaLeague.ultra);
     expect(MetaLeague.fromKey('little'), isNull);
+  });
+
+  group('ligues méga', () {
+    test('Super, Hyper et Master méga, avec leur limite de PC', () {
+      expect(MetaLeague.megaMaster.key, 'megaMaster');
+      expect(MetaLeague.megaMaster.label, 'Master méga');
+      expect(MetaLeague.megaGreat.label, 'Super méga');
+      expect(MetaLeague.megaUltra.cap, '2500');
+      expect(MetaLeague.megaMaster.league, League.master);
+      expect(MetaLeague.megaGreat.league, League.great);
+      expect(MetaLeague.great.league, League.great);
+      expect(MetaLeague.megaMaster.isMega, isTrue);
+      expect(MetaLeague.master.isMega, isFalse);
+      expect(MetaLeague.great.mega, MetaLeague.megaGreat);
+      expect(MetaLeague.megaGreat.mega, MetaLeague.megaGreat);
+      expect(MetaLeague.megaUltra.base, MetaLeague.ultra);
+      expect(MetaLeague.ultra.base, MetaLeague.ultra);
+      expect(MetaLeague.bases, <MetaLeague>[
+        MetaLeague.great,
+        MetaLeague.ultra,
+        MetaLeague.master,
+      ]);
+      expect(MetaLeague.fromKey('megaMaster'), MetaLeague.megaMaster);
+    });
+
+    test('classement lu, attaques trouvées pour une méga', () {
+      final mega = MetaSnapshot.fromJson(
+        fakeMetaJson(
+          megaMaster: <Object?>[
+            fakeMetaEntry(
+              name: 'Méga-Dracaufeu X',
+              species: 'Méga-Dracaufeu X',
+              types: const <String>['fire', 'dragon'],
+            ),
+          ],
+        ),
+      );
+      expect(mega.leagues[MetaLeague.megaMaster]!.single.name, 'Méga-Dracaufeu X');
+      expect(mega.leagues[MetaLeague.megaGreat], isEmpty);
+      expect(mega.entryFor('Méga-Dracaufeu X', MetaLeague.megaMaster)?.rank, 1);
+      // Une méga n'est classée que dans les ligues méga.
+      expect(
+        mega.movesetForAnyLeague('Méga-Dracaufeu X', 'great'),
+        <String>['INCINERATE', 'BRAVE_BIRD'],
+      );
+      // Ancienne méta sans ligues méga : listes vides.
+      expect(data.leagues[MetaLeague.megaMaster], isEmpty);
+    });
+  });
+
+  group('ligne méga de la pastille', () {
+    const x = Species(
+      dex: 6,
+      nameFr: 'Méga-Dracaufeu X',
+      base: BaseStats(273, 213, 186),
+      megaOf: 'Dracaufeu',
+    );
+    const y = Species(
+      dex: 6,
+      nameFr: 'Méga-Dracaufeu Y',
+      base: BaseStats(319, 212, 186),
+      megaOf: 'Dracaufeu',
+    );
+    final mega = MetaSnapshot.fromJson(
+      fakeMetaJson(
+        megaMaster: <Object?>[
+          fakeMetaEntry(rank: 1, name: 'Méga-Dracaufeu Y', species: 'Méga-Dracaufeu Y'),
+        ],
+      ),
+    );
+    test('rang de chaque méga dans la ligue méga de même limite', () {
+      expect(
+        megaLine(mega, const <Species>[x, y], League.master),
+        'Master méga : Méga-Dracaufeu X hors top · Méga-Dracaufeu Y n° 1',
+      );
+      expect(
+        megaLine(mega, const <Species>[x, y], League.great),
+        'Super méga : Méga-Dracaufeu X hors top · Méga-Dracaufeu Y hors top',
+      );
+    });
+    test('rien sans méga, sans méta, ou en ligue Mini', () {
+      expect(megaLine(mega, const <Species>[], League.master), isNull);
+      expect(megaLine(null, const <Species>[x], League.master), isNull);
+      expect(megaLine(mega, const <Species>[x], League.little), isNull);
+    });
   });
 }

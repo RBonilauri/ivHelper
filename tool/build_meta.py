@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Génère assets/meta.json : la méta PvPoke en Super, Hyper et Master.
+"""Génère assets/meta.json : la méta PvPoke en Super, Hyper et Master, et en
+Super, Hyper et Master méga (méga-évolutions admises).
 
 Usage : build_meta.py DOSSIER_SOURCES SORTIE [TOP]
 
@@ -7,6 +8,8 @@ DOSSIER_SOURCES contient :
 - gamemaster.json et rankings-1500.json, rankings-2500.json, rankings-10000.json
   (src/data/gamemaster.json et src/data/rankings/all/overall/ du dépôt pvpoke,
   licence MIT) ;
+- rankings-mega-1500.json, rankings-mega-2500.json, rankings-mega-10000.json
+  (src/data/rankings/mega/overall/) ;
 - pokemon_species_names.csv, moves.csv, move_names.csv (PokéAPI).
 
 TOP vaut 300 par défaut. Le champ « species » ne renvoie qu'à une espèce de
@@ -22,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_species import (  # noqa: E402
     REGIONAL,
     TYPES_FR,
+    choose_megas,
     choose_species,
     form_label,
     french_moves,
@@ -29,12 +33,22 @@ from build_species import (  # noqa: E402
     move_name,
 )
 
-LEAGUES = {"great": 1500, "ultra": 2500, "master": 10000}
+# Clé de ligue → fichier de classement.
+LEAGUES = {
+    "great": "rankings-1500.json",
+    "ultra": "rankings-2500.json",
+    "master": "rankings-10000.json",
+    "megaGreat": "rankings-mega-1500.json",
+    "megaUltra": "rankings-mega-2500.json",
+    "megaMaster": "rankings-mega-10000.json",
+}
 
 
 def labels(pokemon, fr):
     """speciesId → (libellé affiché, nom de l'espèce dans species.json ou None)."""
-    chosen = choose_species(pokemon, fr)
+    chosen = choose_species(pokemon, fr) + [
+        (label, p) for label, p, _ in choose_megas(pokemon, fr)
+    ]
     known = {p["speciesId"]: label for label, p in chosen}
     # Formes absentes de species.json mais identiques à une forme retenue
     # (costumes, Genesect et ses modules) : même rang d'IV que cette forme.
@@ -93,8 +107,8 @@ def build(src, top, known_species):
         }
 
     leagues = {}
-    for key, cap in LEAGUES.items():
-        path = os.path.join(src, f"rankings-{cap}.json")
+    for key, filename in LEAGUES.items():
+        path = os.path.join(src, filename)
         ranking = json.load(open(path, encoding="utf-8"))
         entries = []
         for e in ranking:

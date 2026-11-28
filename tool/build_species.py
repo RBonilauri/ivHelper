@@ -7,7 +7,9 @@ Usage : build_species.py GAMEMASTER SPECIES_NAMES MOVES MOVE_NAMES SORTIE_ESPECE
   stats de base, types, attaques immédiates et chargées.
 - SPECIES_NAMES, MOVES, MOVE_NAMES : data/v2/csv/pokemon_species_names.csv,
   moves.csv et move_names.csv du dépôt PokéAPI (noms français, langue 5).
-Écarte les variantes obscures, les méga-évolutions et les costumes.
+Écarte les variantes obscures et les costumes. Les méga-évolutions et
+primo-résurgences sortes (« Méga-Dracaufeu X », « Primo-Kyogre ») ont le champ
+« mega » : le nom de leur espèce de base.
 """
 import csv
 import json
@@ -153,6 +155,29 @@ def choose_species(pokemon, fr):
     return chosen
 
 
+def mega_label(name, p):
+    """« Méga-Dracaufeu X », « Méga-Léviator », « Primo-Kyogre »."""
+    form = p["speciesName"].split("(")[-1].rstrip(")").strip()
+    if form == "Primal":
+        return f"Primo-{name}"
+    suffix = form[len("Mega"):].strip()
+    return f"Méga-{name}" + (f" {suffix}" if suffix else "")
+
+
+def choose_megas(pokemon, fr):
+    """[(libellé, entrée PvPoke, nom de l'espèce de base)] des méga-évolutions
+    sorties, l'espèce de base étant la forme sans suffixe du même numéro."""
+    out = []
+    for p in pokemon:
+        if "mega" not in p.get("tags", []) or p.get("released") is False:
+            continue
+        name = fr.get(p["dex"])
+        if name is None:
+            continue
+        out.append((mega_label(name, p), p, name))
+    return out
+
+
 def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_moves):
     fr = french_species(species_csv)
     fr_moves = french_moves(moves_csv, move_names_csv)
@@ -171,8 +196,20 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
             parent = (by_id[parent].get("family") or {}).get("parent")
         return depth
 
-    for label, p in choose_species(data["pokemon"], fr):
+    known_names = {label for label, _ in choose_species(data["pokemon"], fr)}
+    megas = [
+        (label, p, base)
+        for label, p, base in choose_megas(data["pokemon"], fr)
+        if base in known_names
+    ]
+    mega_of = {p["speciesId"]: base for _, p, base in megas}
+    base_ids = {label: p["speciesId"] for label, p in choose_species(data["pokemon"], fr)}
+
+    for label, p in choose_species(data["pokemon"], fr) + [(l, p) for l, p, _ in megas]:
         b = p["baseStats"]
+        base_name = mega_of.get(p["speciesId"])
+        # Une méga reprend la famille et le stade de son espèce de base.
+        family_of = by_id[base_ids[base_name]] if base_name else p
         types = [t for t in p["types"] if t in TYPES_FR]
         fast = sorted(set(p.get("fastMoves", [])))
         charged = sorted(set(p.get("chargedMoves", [])))
@@ -180,14 +217,18 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
         used.update(fast)
         used_fast.update(fast)
         used.update(charged)
-        result.append({
+        entry = {
             "dex": p["dex"], "name": label,
             "atk": b["atk"], "def": b["def"], "sta": b["hp"],
             "types": types, "fast": fast, "charged": charged,
             "elite": elite,
-            "family": (p.get("family") or {}).get("id") or p["speciesId"].upper(),
-            "stage": stage(p),
-        })
+            "family": (family_of.get("family") or {}).get("id")
+            or family_of["speciesId"].upper(),
+            "stage": stage(family_of),
+        }
+        if base_name:
+            entry["mega"] = base_name
+        result.append(entry)
     moves = {}
     for m in data["moves"]:
         if m["moveId"] not in used or m["type"] not in TYPES_FR:
@@ -212,6 +253,8 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
         effects = move_effects(m)
         if effects:
             moves[m["moveId"]]["effects"] = effects
+    # Méga juste après les formes de leur numéro (ordre stable).
+    result.sort(key=lambda s: (s["dex"], "mega" in s))
     for s in result:
         s["fast"] = [m for m in s["fast"] if m in moves and moves[m]["fast"]]
         s["charged"] = [m for m in s["charged"] if m in moves and not moves[m]["fast"]]

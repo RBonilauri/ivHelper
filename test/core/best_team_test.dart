@@ -383,4 +383,129 @@ void main() {
       expect(fighter.charged.single.id, 'C_water');
     });
   });
+
+  group('ligues méga', () {
+    final fast = Move(
+      id: 'EMBER',
+      nameFr: 'Flammèche',
+      type: PokeType.fire,
+      isFast: true,
+      power: 6,
+      energyGain: 6,
+      turns: 2,
+    );
+    final charged = Move(
+      id: 'FLAMETHROWER',
+      nameFr: 'Lance-Flammes',
+      type: PokeType.fire,
+      isFast: false,
+      power: 90,
+      energy: 50,
+    );
+    final dracaufeu = Species(
+      dex: 6,
+      nameFr: 'Dracaufeu',
+      base: const BaseStats(223, 173, 186),
+      types: const <PokeType>[PokeType.fire, PokeType.flying],
+    );
+    final megaX = Species(
+      dex: 6,
+      nameFr: 'Méga-Dracaufeu X',
+      base: const BaseStats(273, 213, 186),
+      types: const <PokeType>[PokeType.fire, PokeType.dragon],
+      megaOf: 'Dracaufeu',
+    );
+    final repo = SpeciesRepository(<Species>[dracaufeu, megaX]);
+    CollectionRow row(String id, League league, {String? megaForm}) =>
+        CollectionRow(
+          entry: CollectionEntry(
+            id: id,
+            speciesName: 'Dracaufeu',
+            iv: const Iv(0, 15, 15),
+            maxLevel: 50,
+            league: league,
+            rank: 7,
+            percent: 99,
+            cp: 1490,
+            level: 20,
+            megaForm: megaForm,
+          ),
+          species: dracaufeu,
+          recordedMoves: <Move>[fast, charged],
+          learnableMoves: const <Move>[],
+        );
+    MetaEntry entry(String name, int rank) => MetaEntry(
+          rank: rank,
+          name: name,
+          species: name,
+          shadow: false,
+          types: const <PokeType>[PokeType.fire],
+          score: 80,
+          fast: const MetaMove(id: 'EMBER', nameFr: 'Flammèche', type: PokeType.fire),
+          charged: const <MetaMove>[],
+          bestMatchups: const <String>[],
+          worstMatchups: const <String>[],
+        );
+    final meta = MetaSnapshot(
+      updated: '2026-11-28',
+      leagues: <MetaLeague, List<MetaEntry>>{
+        MetaLeague.megaGreat: <MetaEntry>[
+          entry('Méga-Dracaufeu X', 3),
+          entry('Dracaufeu', 9),
+        ],
+        MetaLeague.megaMaster: <MetaEntry>[entry('Méga-Dracaufeu X', 2)],
+      },
+    );
+
+    test('forme méga cochée : stats et méta de la méga', () {
+      final list = teamCandidates(
+        <CollectionRow>[
+          row('x', League.great, megaForm: 'Méga-Dracaufeu X'),
+          row('plain', League.great),
+          row('ultra', League.ultra, megaForm: 'Méga-Dracaufeu X'),
+        ],
+        League.great,
+        meta,
+        board: MetaLeague.megaGreat,
+        repository: repo,
+      );
+      expect(<String>[for (final c in list) c.id], <String>['x', 'plain']);
+      final x = list.first;
+      expect(x.species, 'Méga-Dracaufeu X');
+      expect(x.types, <PokeType>[PokeType.fire, PokeType.dragon]);
+      expect(x.metaRank, 3);
+      expect(x.ivRank, 7);
+      // Niveau 14 (1 460 PC) : le plus haut sous 1 500 PC avec ces IV.
+      expect(
+        x.fighter!.hp,
+        computeHp(const BaseStats(273, 213, 186), const Iv(0, 15, 15), 14),
+      );
+      // Sans case Méga : la forme de base.
+      expect(list.last.species, 'Dracaufeu');
+      expect(list.last.metaRank, 9);
+    });
+
+    test('Master méga : la méga au niveau maximal ; ligue normale : pas de méga',
+        () {
+      final master = teamCandidates(
+        <CollectionRow>[row('x', League.master, megaForm: 'Méga-Dracaufeu X')],
+        League.master,
+        meta,
+        board: MetaLeague.megaMaster,
+        repository: repo,
+      );
+      expect(master.single.metaRank, 2);
+      expect(
+        master.single.fighter!.hp,
+        computeHp(const BaseStats(273, 213, 186), const Iv(0, 15, 15), 50),
+      );
+      final plain = teamCandidates(
+        <CollectionRow>[row('x', League.great, megaForm: 'Méga-Dracaufeu X')],
+        League.great,
+        meta,
+        repository: repo,
+      );
+      expect(plain.single.species, 'Dracaufeu');
+    });
+  });
 }

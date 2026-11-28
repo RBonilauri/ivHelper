@@ -169,4 +169,36 @@ void main() {
     expect(shadow.lucky, isFalse);
     expect(parseScreenText(const <OcrLine>[]).lucky, isFalse);
   });
+
+  test('une méga-évolution n\'est jamais reconnue sur une fiche', () {
+    const dracaufeu = Species(
+      dex: 6,
+      nameFr: 'Dracaufeu',
+      base: BaseStats(223, 173, 186),
+      types: <PokeType>[PokeType.fire, PokeType.flying],
+      familyId: 'FAMILY_CHARMANDER',
+      stage: 2,
+    );
+    const megaY = Species(
+      dex: 6,
+      nameFr: 'Méga-Dracaufeu Y',
+      base: BaseStats(319, 212, 186),
+      types: <PokeType>[PokeType.fire, PokeType.flying],
+      familyId: 'FAMILY_CHARMANDER',
+      stage: 2,
+      megaOf: 'Dracaufeu',
+    );
+    final repo = SpeciesRepository(const <Species>[dracaufeu, megaY]);
+    const iv = Iv(15, 15, 15);
+    // PC et PV de la méga : sans nom lisible, rien n'est reconnu.
+    final result = identify(
+      repo,
+      ScreenText(
+        cp: computeCp(megaY.base, iv, 20),
+        hpMax: computeHp(megaY.base, iv, 20),
+      ),
+      iv,
+    );
+    expect(result.species, isNull);
+  });
 }

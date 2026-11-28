@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/core/collection.dart';
 import 'package:ivhelper/core/moves.dart';
@@ -336,5 +338,32 @@ void main() {
     // La recherche n'est pas comptée parmi les filtres du panneau.
     expect(const CollectionFilter(query: 'a').activeCount, 0);
     expect(const CollectionFilter().copyWith(query: 'sal').query, 'sal');
+  });
+
+  test('forme méga jouée : enregistrée, relue, absente des anciennes entrées',
+      () {
+    final e = CollectionEntry(
+      id: 'm',
+      speciesName: 'Dracaufeu',
+      iv: const Iv(15, 15, 15),
+      maxLevel: 50,
+      league: League.master,
+      rank: 1,
+      percent: 100,
+      cp: 3000,
+      level: 50,
+      megaForm: 'Méga-Dracaufeu Y',
+    );
+    final back = CollectionEntry.fromJson(
+      jsonDecode(jsonEncode(e.toJson())) as Map<String, dynamic>,
+    )!;
+    expect(back.megaForm, 'Méga-Dracaufeu Y');
+    expect(back.withFavorite(true).megaForm, 'Méga-Dracaufeu Y');
+    expect(
+      back.withRank(rank: 2, percent: 99, cp: 2900, level: 49).megaForm,
+      'Méga-Dracaufeu Y',
+    );
+    final old = Map<String, dynamic>.of(e.toJson())..remove('mega');
+    expect(CollectionEntry.fromJson(old)!.megaForm, isNull);
   });
 }

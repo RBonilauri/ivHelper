@@ -89,7 +89,11 @@ class CollectionEntry {
     this.shiny = false,
     this.costume = false,
     this.favorite = false,
+    this.megaForm,
   });
+
+  /// Squelette.
+  final String? megaForm;
 
   /// Lit une entrée enregistrée, ou `null` si elle est illisible.
   static CollectionEntry? fromJson(Object? raw) {

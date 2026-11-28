@@ -61,6 +61,15 @@ int computeHp(BaseStats base, Iv iv, double level) {
   return math.max(((base.sta + iv.sta) * cpm(level)).floor(), 10);
 }
 
+/// Squelette.
+double levelUnderCap(
+  BaseStats base,
+  Iv iv,
+  int cpCap, {
+  double maxLevel = 50,
+}) =>
+    0;
+
 /// Produit des stats (attaque × défense × PV) utilisé pour classer les IV.
 double statProduct(BaseStats base, Iv iv, double level) {
   final m = cpm(level);

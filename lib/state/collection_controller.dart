@@ -32,7 +32,11 @@ class SaveOptions {
     this.lucky = false,
     this.shiny = false,
     this.costume = false,
+    this.megaForm,
   });
+
+  /// Squelette.
+  final String? megaForm;
 
   /// Options d'une entrée existante.
   factory SaveOptions.of(CollectionEntry e) => SaveOptions(

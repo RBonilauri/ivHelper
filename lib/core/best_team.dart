@@ -3,6 +3,7 @@ import 'duel.dart';
 import 'meta.dart';
 import 'moves.dart';
 import 'poke_type.dart';
+import 'species_repository.dart';
 
 /// Pokémon de la collection pris en compte pour « Ma meilleure équipe ».
 class TeamCandidate {
@@ -264,6 +265,8 @@ List<TeamCandidate> teamCandidates(
   League league,
   MetaSnapshot meta, {
   MoveBook? moves,
+  MetaLeague? board,
+  SpeciesRepository? repository,
 }) {
   final metaLeague = metaLeagueOf(league);
   if (metaLeague == null) return const <TeamCandidate>[];

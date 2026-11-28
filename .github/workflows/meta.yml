@@ -25,6 +25,8 @@ jobs:
           curl -sSfLO "$P/gamemaster.json"
           for c in 1500 2500 10000; do
             curl -sSfL -o "rankings-$c.json" "$P/rankings/all/overall/rankings-$c.json"
+            # Ligues méga (méga-évolutions admises).
+            curl -sSfL -o "rankings-mega-$c.json" "$P/rankings/mega/overall/rankings-$c.json"
           done
           for f in pokemon_species_names moves move_names; do
             curl -sSfLO "$A/$f.csv"

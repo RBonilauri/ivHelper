@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'league.dart';
 import 'poke_type.dart';
 import 'species_repository.dart';
 
@@ -12,9 +13,33 @@ enum MetaLeague {
   ultra('ultra', 'Hyper', '2500'),
 
   /// Ligue master.
-  master('master', 'Master', 'sans limite');
+  master('master', 'Master', 'sans limite'),
+
+  /// Squelette.
+  megaGreat('megaGreat', 'Super méga', '1500'),
+
+  /// Squelette.
+  megaUltra('megaUltra', 'Hyper méga', '2500'),
+
+  /// Squelette.
+  megaMaster('megaMaster', 'Master méga', 'sans limite');
 
   const MetaLeague(this.key, this.label, this.cap);
+
+  /// Squelette.
+  static const List<MetaLeague> bases = <MetaLeague>[];
+
+  /// Squelette.
+  League get league => League.great;
+
+  /// Squelette.
+  bool get isMega => false;
+
+  /// Squelette.
+  MetaLeague get mega => this;
+
+  /// Squelette.
+  MetaLeague get base => this;
 
   /// Ligue méta de clé [key] (`great`, `ultra`, `master`), `null` pour la
   /// ligue mini, qui n'a pas de méta.
@@ -265,3 +290,7 @@ List<MetaEntry> filterMeta(
         e,
   ];
 }
+
+/// Squelette.
+String? megaLine(MetaSnapshot? meta, List<Species> megas, League league) =>
+    null;

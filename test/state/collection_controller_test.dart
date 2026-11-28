@@ -16,8 +16,25 @@ const _flambusard = Species(
   chargedMoves: <String>['BRAVE_BIRD'],
 );
 
+const _dracaufeu = Species(
+  dex: 6,
+  nameFr: 'Dracaufeu',
+  base: BaseStats(223, 173, 186),
+  types: <PokeType>[PokeType.fire, PokeType.flying],
+);
+
+const _megaX = Species(
+  dex: 6,
+  nameFr: 'Méga-Dracaufeu X',
+  base: BaseStats(273, 213, 186),
+  types: <PokeType>[PokeType.fire, PokeType.dragon],
+  megaOf: 'Dracaufeu',
+);
+
 CollectionController _controller(SettingsStore store) => CollectionController(
-      repository: SpeciesRepository(const <Species>[_flambusard]),
+      repository: SpeciesRepository(
+        const <Species>[_flambusard, _dracaufeu, _megaX],
+      ),
       moves: MoveBook(const <Move>[
         Move(
           id: 'INCINERATE',
@@ -199,5 +216,45 @@ void main() {
     expect(e.percent, greaterThan(50));
     await Future<void>.delayed(Duration.zero);
     expect(await store.readCollection(), contains('"rank":2246'));
+  });
+
+  test('méga : enregistrée sous son espèce de base, avec la forme jouée', () {
+    final c = _controller(MemorySettingsStore());
+    final viaMega = c.add(
+      _megaX,
+      _max,
+      50,
+      const SaveOptions(league: League.master),
+    );
+    expect(viaMega.speciesName, 'Dracaufeu');
+    expect(viaMega.megaForm, 'Méga-Dracaufeu X');
+    // Rang des IV de l'espèce de base.
+    expect(viaMega.rank, 1);
+    final ticked = c.add(
+      _dracaufeu,
+      _max,
+      50,
+      const SaveOptions(league: League.master, megaForm: 'Méga-Dracaufeu X'),
+    );
+    expect(ticked.megaForm, 'Méga-Dracaufeu X');
+    // Une forme qui n'est pas une méga de cette espèce est ignorée.
+    final wrong = c.add(
+      _flambusard,
+      _max,
+      50,
+      const SaveOptions(league: League.master, megaForm: 'Méga-Dracaufeu X'),
+    );
+    expect(wrong.megaForm, isNull);
+    // Modifier garde ou retire la forme.
+    c.update(ticked.id, const SaveOptions(league: League.ultra));
+    expect(c.entries.firstWhere((e) => e.id == ticked.id).megaForm, isNull);
+    c.update(
+      ticked.id,
+      const SaveOptions(league: League.ultra, megaForm: 'Méga-Dracaufeu X'),
+    );
+    expect(
+      c.entries.firstWhere((e) => e.id == ticked.id).megaForm,
+      'Méga-Dracaufeu X',
+    );
   });
 }
