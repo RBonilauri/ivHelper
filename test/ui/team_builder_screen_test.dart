@@ -117,6 +117,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('best-team')));
     await tester.pumpAndSettle();
     expect(find.text('Couvre 100 % du top 3'), findsOneWidget);
+    // Les ligues méga sont proposées.
+    expect(
+      find.byKey(const ValueKey<String>('best-league-megaMaster')),
+      findsOneWidget,
+    );
     expect(find.text('3 adversaires contrés sur 3'), findsOneWidget);
 
     // En Hyper, rien n'est tagué.

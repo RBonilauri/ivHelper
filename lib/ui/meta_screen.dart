@@ -69,6 +69,12 @@ class MetaScreen extends StatefulWidget {
 
 class _MetaScreenState extends State<MetaScreen> {
   MetaLeague _league = MetaLeague.great;
+
+  /// Vrai pour la variante méga de la ligue (méga-évolutions admises).
+  bool _mega = false;
+
+  /// Classement affiché : la ligue choisie ou sa variante méga.
+  MetaLeague get _board => _mega ? _league.mega : _league;
   String _filter = '';
   Set<PokeType> _types = const <PokeType>{};
   Set<PokeType> _moveTypes = const <PokeType>{};
@@ -123,14 +129,14 @@ class _MetaScreenState extends State<MetaScreen> {
                 ),
               );
             }
-            final league = data.leagues[_league] ?? const <MetaEntry>[];
+            final league = data.leagues[_board] ?? const <MetaEntry>[];
             final entries = filterMeta(
               league,
               query: _filter,
               types: _types,
               moveTypes: _moveTypes,
               keep: _ownedOnly
-                  ? (e) => widget.actions.ownedRank(e, _league) != null
+                  ? (e) => widget.actions.ownedRank(e, _board) != null
                   : null,
             );
             return ListView.builder(
@@ -148,12 +154,12 @@ class _MetaScreenState extends State<MetaScreen> {
                 final e = entries[i - 1];
                 return _MetaTile(
                   entry: e,
-                  ownedRank: widget.actions.ownedRank(e, _league),
+                  ownedRank: widget.actions.ownedRank(e, _board),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => MetaDetailScreen(
                         entry: e,
-                        league: _league,
+                        league: _board,
                         actions: widget.actions,
                       ),
                     ),
@@ -189,7 +195,7 @@ class _MetaScreenState extends State<MetaScreen> {
         SegmentedButton<MetaLeague>(
           showSelectedIcon: false,
           segments: <ButtonSegment<MetaLeague>>[
-            for (final l in MetaLeague.values)
+            for (final l in MetaLeague.bases)
               ButtonSegment<MetaLeague>(
                 value: l,
                 label: Column(
@@ -203,6 +209,18 @@ class _MetaScreenState extends State<MetaScreen> {
           ],
           selected: <MetaLeague>{_league},
           onSelectionChanged: (s) => setState(() => _league = s.first),
+        ),
+        const SizedBox(height: 6),
+        FilterChip(
+          key: const ValueKey<String>('meta-mega'),
+          avatar: const Icon(Icons.bolt, size: 18),
+          label: Text(
+            _mega ? '${_board.label} (méga admises)' : 'Méga',
+          ),
+          tooltip: 'Classement avec les méga-évolutions admises',
+          selected: _mega,
+          showCheckmark: false,
+          onSelected: (v) => setState(() => _mega = v),
         ),
         const SizedBox(height: 4),
         Row(
@@ -235,7 +253,7 @@ class _MetaScreenState extends State<MetaScreen> {
         FilterChip(
           key: const ValueKey<String>('meta-owned'),
           avatar: const Icon(Icons.check_circle_outline, size: 18),
-          label: Text('Possédés en ${_league.label}'),
+          label: Text('Possédés en ${_board.label}'),
           selected: _ownedOnly,
           onSelected: (on) => setState(() => _ownedOnly = on),
         ),

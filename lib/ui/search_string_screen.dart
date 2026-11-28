@@ -49,11 +49,16 @@ class _SearchStringScreenState extends State<SearchStringScreen> {
       );
   }
 
+  /// Une méga est cherchée sous son espèce de base (le stockage du jeu ne
+  /// connaît pas les méga).
+  Species? _baseOf(Species? species) =>
+      species == null ? null : widget.repository.baseOf(species);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final species =
-        _query.trim().isEmpty ? null : widget.repository.lookup(_query);
+        _query.trim().isEmpty ? null : _baseOf(widget.repository.lookup(_query));
     final SearchQuery? result = species == null
         ? null
         : speciesSearch(

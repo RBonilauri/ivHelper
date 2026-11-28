@@ -1,20 +1,67 @@
 import 'dart:convert';
 
+import 'league.dart';
 import 'poke_type.dart';
 import 'species_repository.dart';
 
 /// Ligue couverte par la méta.
 enum MetaLeague {
   /// Ligue super.
-  great('great', 'Super', '1500'),
+  great('great', 'Super', '1500', League.great),
 
   /// Ligue hyper.
-  ultra('ultra', 'Hyper', '2500'),
+  ultra('ultra', 'Hyper', '2500', League.ultra),
 
   /// Ligue master.
-  master('master', 'Master', 'sans limite');
+  master('master', 'Master', 'sans limite', League.master),
 
-  const MetaLeague(this.key, this.label, this.cap);
+  /// Ligue super méga (méga-évolutions admises).
+  megaGreat('megaGreat', 'Super méga', '1500', League.great, isMega: true),
+
+  /// Ligue hyper méga.
+  megaUltra('megaUltra', 'Hyper méga', '2500', League.ultra, isMega: true),
+
+  /// Ligue master méga.
+  megaMaster(
+    'megaMaster',
+    'Master méga',
+    'sans limite',
+    League.master,
+    isMega: true,
+  );
+
+  const MetaLeague(
+    this.key,
+    this.label,
+    this.cap,
+    this.league, {
+    this.isMega = false,
+  });
+
+  /// Les trois ligues sans méga-évolutions.
+  static const List<MetaLeague> bases = <MetaLeague>[great, ultra, master];
+
+  /// Ligue de même limite de PC (tag de collection, rang d'IV).
+  final League league;
+
+  /// Vrai pour une ligue où les méga-évolutions sont admises.
+  final bool isMega;
+
+  /// Variante méga de cette ligue (elle-même si elle l'est déjà).
+  MetaLeague get mega => switch (this) {
+        great => megaGreat,
+        ultra => megaUltra,
+        master => megaMaster,
+        _ => this,
+      };
+
+  /// Variante sans méga de cette ligue (elle-même si elle l'est déjà).
+  MetaLeague get base => switch (this) {
+        megaGreat => great,
+        megaUltra => ultra,
+        megaMaster => master,
+        _ => this,
+      };
 
   /// Ligue méta de clé [key] (`great`, `ultra`, `master`), `null` pour la
   /// ligue mini, qui n'a pas de méta.
@@ -192,13 +239,16 @@ class MetaSnapshot {
 
   /// Comme [movesetFor] dans la ligue [leagueKey] ; si l'espèce n'y est pas
   /// classée (ou en ligue mini, sans méta), prend la première ligue où elle
-  /// l'est : super, puis hyper, puis master.
+  /// l'est : super, hyper, master, puis leurs variantes méga.
   List<String> movesetForAnyLeague(
     String speciesName,
     String leagueKey, {
     bool shadow = false,
   }) {
-    for (final key in <String>[leagueKey, 'great', 'ultra', 'master']) {
+    for (final key in <String>[
+      leagueKey,
+      for (final l in MetaLeague.values) l.key,
+    ]) {
       final moves = movesetFor(speciesName, key, shadow: shadow);
       if (moves.isNotEmpty) return moves;
     }
@@ -264,4 +314,21 @@ List<MetaEntry> filterMeta(
           (keep == null || keep(e)))
         e,
   ];
+}
+
+/// Ligne de la pastille pour les [megas] d'une espèce dans la ligue méga de
+/// même limite que [league] : « Master méga : Méga-Dracaufeu X n° 4 ·
+/// Méga-Dracaufeu Y hors top » ; `null` sans méga, sans méta ou en Mini.
+String? megaLine(MetaSnapshot? meta, List<Species> megas, League league) {
+  final base = MetaLeague.fromKey(league.key);
+  if (meta == null || megas.isEmpty || base == null) return null;
+  final board = base.mega;
+  final parts = <String>[
+    for (final m in megas)
+      switch (meta.entryFor(m.nameFr, board)) {
+        final e? => '${m.nameFr} n° ${e.rank}',
+        null => '${m.nameFr} hors top',
+      },
+  ];
+  return '${board.label} : ${parts.join(' · ')}';
 }

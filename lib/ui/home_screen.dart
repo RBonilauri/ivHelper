@@ -234,6 +234,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final iv = _controller.iv;
     final maxLevel = _controller.maxLevel;
     final messenger = ScaffoldMessenger.of(context);
+    // Une méga est enregistrée sous son espèce de base, avec la forme méga
+    // cochée : le rang des IV est celui de l'espèce de base.
+    final base = widget.repository.baseOf(species);
     unawaited(
       showSaveSheet(
         context,
@@ -243,8 +246,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           moves: widget.moves,
           initialLeague: _league,
           metaMoves: _metaMoves,
-          rankFor: (league) =>
-              _collection.rankFor(species, iv, maxLevel, league),
+          megaForms: widget.repository.megasOf(base),
+          initialMega: species.isMega ? species.nameFr : null,
+          rankFor: (league) => _collection.rankFor(base, iv, maxLevel, league),
           onSave: (options) {
             final entry = _collection.add(species, iv, maxLevel, options);
             messenger
@@ -359,8 +363,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Actions de la fiche méta (onglet Méta et fiche de collection).
   MetaActions get _metaActions => MetaActions(
         ownedRank: _ownedRank,
-        isOwned: (name) => _collection.ownedSpecies
-            .contains(name.replaceFirst(' (Obscur)', '')),
+        isOwned: (name) {
+          final n = name.replaceFirst(' (Obscur)', '');
+          return _collection.ownedSpecies.contains(n) ||
+              _collection.entries.any((e) => e.megaForm == n);
+        },
         checkIvs: _checkIvs,
         addToTeam: (context, entry) => unawaited(_addToTeam(context, entry)),
         moves: widget.moves,
@@ -378,11 +385,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Meilleur rang en collection pour [entry] dans [league] : même espèce,
   /// même état obscur, tag de la ligue.
   int? _ownedRank(MetaEntry entry, MetaLeague league) {
-    final target = League.fromKey(league.key);
+    final target = league.league;
+    final name = entry.species;
+    // Une méga de la méta : les Pokémon dont c'est la forme méga cochée.
+    final mega = name == null ? null : widget.repository.findByName(name);
+    final isMega = mega != null && mega.isMega && mega.nameFr == name;
+    if (isMega && !league.isMega) return null;
     int? best;
     for (final e in _collection.entries) {
-      if (e.speciesName != entry.species || e.league != target) continue;
-      if ((e.shadow == ShadowState.shadow) != entry.shadow) continue;
+      if (e.league != target) continue;
+      if (isMega) {
+        if (e.megaForm != name) continue;
+      } else {
+        if (e.speciesName != name) continue;
+        if ((e.shadow == ShadowState.shadow) != entry.shadow) continue;
+      }
       if (best == null || e.rank < best) best = e.rank;
     }
     return best;

@@ -19,7 +19,15 @@ class Species {
     this.eliteMoves = const <String>[],
     this.familyId,
     this.stage = 0,
+    this.megaOf,
   });
+
+  /// Pour une méga-évolution ou une primo-résurgence (« Méga-Dracaufeu X »),
+  /// le nom de son espèce de base (« Dracaufeu ») ; `null` sinon.
+  final String? megaOf;
+
+  /// Vrai pour une méga-évolution ou une primo-résurgence.
+  bool get isMega => megaOf != null;
 
   /// Numéro du Pokédex national.
   final int dex;
@@ -85,6 +93,7 @@ class SpeciesRepository {
           eliteMoves: _strings(raw['elite']),
           familyId: raw['family'] as String?,
           stage: (raw['stage'] as int?) ?? 0,
+          megaOf: raw['mega'] as String?,
         ),
     ]);
   }
@@ -102,18 +111,35 @@ class SpeciesRepository {
   final List<String> _normalized;
 
   /// Membres de la famille d'évolution de [species], du premier stade au
-  /// dernier ; l'espèce seule si sa famille est inconnue.
+  /// dernier, sans les méga-évolutions (une méga renvoie la famille de son
+  /// espèce de base) ; l'espèce seule si sa famille est inconnue.
   List<Species> familyOf(Species species) {
-    final id = species.familyId;
-    if (id == null) return <Species>[species];
+    final base = baseOf(species);
+    final id = base.familyId;
+    if (id == null) return <Species>[base];
     final members = <Species>[
       for (final s in all)
-        if (s.familyId == id) s,
+        if (s.familyId == id && !s.isMega) s,
     ]..sort((a, b) {
         final byStage = a.stage.compareTo(b.stage);
         return byStage != 0 ? byStage : a.dex.compareTo(b.dex);
       });
     return members;
+  }
+
+  /// Méga-évolutions de [species] (vide pour une méga ou une espèce sans
+  /// méga).
+  List<Species> megasOf(Species species) => <Species>[
+        for (final s in all)
+          if (s.megaOf == species.nameFr) s,
+      ];
+
+  /// Espèce de base d'une méga-évolution ; [species] elle-même sinon.
+  Species baseOf(Species species) {
+    final name = species.megaOf;
+    if (name == null) return species;
+    final i = _normalized.indexOf(_normalize(name));
+    return i >= 0 ? all[i] : species;
   }
 
   /// Espèce de base portant le numéro [dex], ou `null` si inconnu.

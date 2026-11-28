@@ -56,13 +56,14 @@ Future<void> _pumpApp(
   String? gameDataUpdated,
   FakeOverlayLauncher? overlay,
   FakeLaunchActions? launchActions,
+  SpeciesRepository? repository,
 }) async {
   tester.view.physicalSize = const Size(800, 2200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     IvHelperApp(
-      repository: _repository(),
+      repository: repository ?? _repository(),
       moves: _moves(),
       settings: SettingsController(MemorySettingsStore()),
       metaSource: FakeMetaSource(local: meta ?? fakeMetaJson()),
@@ -1403,5 +1404,104 @@ void main() {
     expect(find.text('La capture d\'écran a été refusée.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
+  });
+
+  SpeciesRepository megaRepository() => SpeciesRepository(const <Species>[
+        Species(
+          dex: 6,
+          nameFr: 'Dracaufeu',
+          base: BaseStats(223, 173, 186),
+          types: <PokeType>[PokeType.fire, PokeType.flying],
+          fastMoves: <String>['INCINERATE'],
+          chargedMoves: <String>['BRAVE_BIRD'],
+        ),
+        Species(
+          dex: 6,
+          nameFr: 'Méga-Dracaufeu X',
+          base: BaseStats(273, 213, 186),
+          types: <PokeType>[PokeType.fire, PokeType.dragon],
+          fastMoves: <String>['INCINERATE'],
+          chargedMoves: <String>['BRAVE_BIRD'],
+          megaOf: 'Dracaufeu',
+        ),
+      ]);
+
+  testWidgets('méta : bouton Méga, classement Super méga', (tester) async {
+    await _pumpApp(
+      tester,
+      meta: fakeMetaJson(
+        megaGreat: <Object?>[
+          fakeMetaEntry(name: 'Méga-Ténéfix', species: null),
+        ],
+      ),
+    );
+    await tester.tap(find.byTooltip('Paramètres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Méta'));
+    await tester.pumpAndSettle();
+    Finder first(String text) => find.descendant(
+          of: find.byKey(const ValueKey<String>('meta-1')),
+          matching: find.text(text),
+        );
+    expect(first('Flambusard'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('meta-mega')));
+    await tester.pumpAndSettle();
+    expect(first('Méga-Ténéfix'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('meta-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Super méga · rang 1'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('meta-mega')));
+    await tester.pumpAndSettle();
+    expect(first('Flambusard'), findsOneWidget);
+  });
+
+  testWidgets('méga : enregistrée avec sa forme, reconnue en ligue méga',
+      (tester) async {
+    await _pumpApp(
+      tester,
+      repository: megaRepository(),
+      meta: fakeMetaJson(
+        megaGreat: <Object?>[
+          fakeMetaEntry(name: 'Méga-Dracaufeu X', species: 'Méga-Dracaufeu X'),
+        ],
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'Méga-Dracaufeu X');
+    await tester.pumpAndSettle();
+    expect(find.text('Méga-Dracaufeu X · n° 6'), findsOneWidget);
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const ValueKey<String>('save-mega-Méga-Dracaufeu X'));
+    await tester.ensureVisible(chip);
+    expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+    await tester.ensureVisible(find.text('Enregistrer dans la collection'));
+    await tester.tap(find.text('Enregistrer dans la collection'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    // Enregistrée sous Dracaufeu, avec la forme méga jouée.
+    await tester.tap(find.byTooltip('Paramètres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ma collection'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dracaufeu').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Méga : Méga-Dracaufeu X'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Reconnue dans la ligue Super méga.
+    await tester.tap(find.byTooltip('Paramètres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Méta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('meta-mega')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Dans ta collection'), findsOneWidget);
   });
 }

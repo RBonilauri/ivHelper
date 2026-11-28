@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/core/moves.dart';
 import 'package:ivhelper/core/poke_type.dart';
@@ -88,5 +90,64 @@ void main() {
         reason: s.nameFr,
       );
     }
+  });
+
+  group('méga-évolutions', () {
+    final megas = SpeciesRepository.fromJson(jsonEncode(<Object>[
+      <String, Object>{
+        'dex': 4, 'name': 'Salamèche', 'atk': 116, 'def': 93, 'sta': 118,
+        'types': <String>['fire'], 'family': 'FAMILY_CHARMANDER', 'stage': 0,
+      },
+      <String, Object>{
+        'dex': 6, 'name': 'Dracaufeu', 'atk': 223, 'def': 173, 'sta': 186,
+        'types': <String>['fire', 'flying'], 'family': 'FAMILY_CHARMANDER',
+        'stage': 2,
+      },
+      <String, Object>{
+        'dex': 6, 'name': 'Méga-Dracaufeu X', 'atk': 273, 'def': 213,
+        'sta': 186, 'types': <String>['fire', 'dragon'],
+        'family': 'FAMILY_CHARMANDER', 'stage': 2, 'mega': 'Dracaufeu',
+      },
+      <String, Object>{
+        'dex': 6, 'name': 'Méga-Dracaufeu Y', 'atk': 319, 'def': 212,
+        'sta': 186, 'types': <String>['fire', 'flying'],
+        'family': 'FAMILY_CHARMANDER', 'stage': 2, 'mega': 'Dracaufeu',
+      },
+    ]));
+
+    test('rattachées à leur espèce de base', () {
+      final x = megas.findByName('Méga-Dracaufeu X')!;
+      final base = megas.findByName('Dracaufeu')!;
+      expect(x.megaOf, 'Dracaufeu');
+      expect(x.isMega, isTrue);
+      expect(base.isMega, isFalse);
+      expect(
+        megas.megasOf(base).map((s) => s.nameFr),
+        <String>['Méga-Dracaufeu X', 'Méga-Dracaufeu Y'],
+      );
+      expect(megas.megasOf(x), isEmpty);
+      expect(megas.baseOf(x), same(base));
+      expect(megas.baseOf(base), same(base));
+      // Le numéro du Pokédex désigne la forme de base.
+      expect(megas.findByDex(6), same(base));
+    });
+
+    test('hors des familles d\'évolution (pastille, chaînes de recherche)', () {
+      final names = <String>['Salamèche', 'Dracaufeu'];
+      expect(
+        megas.familyOf(megas.findByName('Dracaufeu')!).map((s) => s.nameFr),
+        names,
+      );
+      expect(
+        megas.familyOf(megas.findByName('Méga-Dracaufeu Y')!).map((s) => s.nameFr),
+        names,
+      );
+    });
+
+    test('les vraies données ont les méga et primo-résurgences', () {
+      expect(repo.findByName('Méga-Léviator')?.megaOf, 'Léviator');
+      expect(repo.findByName('Primo-Kyogre')?.megaOf, 'Kyogre');
+      expect(repo.megasOf(repo.findByName('Dracaufeu')!), hasLength(2));
+    });
   });
 }

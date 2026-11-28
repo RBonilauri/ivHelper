@@ -89,7 +89,12 @@ class CollectionEntry {
     this.shiny = false,
     this.costume = false,
     this.favorite = false,
+    this.megaForm,
   });
+
+  /// Méga-évolution jouée dans les ligues méga (« Méga-Dracaufeu X »), ou
+  /// `null`.
+  final String? megaForm;
 
   /// Lit une entrée enregistrée, ou `null` si elle est illisible.
   static CollectionEntry? fromJson(Object? raw) {
@@ -134,6 +139,7 @@ class CollectionEntry {
       shiny: raw['shiny'] == true,
       costume: raw['costume'] == true,
       favorite: raw['favorite'] == true,
+      megaForm: str('mega'),
     );
   }
 
@@ -211,6 +217,7 @@ class CollectionEntry {
         shiny: shiny,
         costume: costume,
         favorite: value,
+        megaForm: megaForm,
       );
 
   /// Copie avec le rang, le pourcentage, les PC et le niveau remplacés.
@@ -239,6 +246,7 @@ class CollectionEntry {
         shiny: shiny,
         costume: costume,
         favorite: favorite,
+        megaForm: megaForm,
       );
 
   /// Vrai si c'est le meilleur rang possible dans sa ligue.
@@ -270,6 +278,7 @@ class CollectionEntry {
         'shiny': shiny,
         'costume': costume,
         'favorite': favorite,
+        if (megaForm != null) 'mega': megaForm,
       };
 }
 

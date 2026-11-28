@@ -22,12 +22,22 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       signed: ${{ steps.key.outputs.signed }}
+      version: ${{ steps.version.outputs.version }}
     env:
       # Numéro de build croissant : Android n'installe une mise à jour que si
       # ce numéro augmente, et l'app le compare à la dernière Release.
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+      - name: Lire la version
+        id: version
+        run: |
+          # Version affichée (fichier VERSION : 1.2.0, 1.2.1…), montée à
+          # chaque livraison ; le numéro de build reste interne.
+          V=$(tr -d ' \n' < VERSION)
+          echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::VERSION invalide : $V"; exit 1; }
+          echo "APP_VERSION=$V" >> "$GITHUB_ENV"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -70,10 +80,10 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: >
           flutter build apk --release
-          --build-name=1.1.$BUILD_NUMBER
+          --build-name=$APP_VERSION
           --build-number=$BUILD_NUMBER
           --dart-define=BUILD_NUMBER=$BUILD_NUMBER
-          --dart-define=VERSION_NAME=1.1.$BUILD_NUMBER
+          --dart-define=VERSION_NAME=$APP_VERSION
       - name: Vérifier qu'il n'y a qu'une seule fenêtre ivHelper
         run: |
           # Lancée depuis l'installeur (mise à jour), l'app ouvrait une
@@ -117,9 +127,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mv app-release.apk ivhelper.apk
-          gh release create "v1.1.${{ github.run_number }}" ivhelper.apk \
-            --repo "${{ github.repository }}" \
+          V="${{ needs.apk.outputs.version }}"
+          N="${{ github.run_number }}"
+          R="${{ github.repository }}"
+          latest=$(gh release view --repo "$R" --json name -q .name 2>/dev/null || true)
+          if [[ "$latest" != *"(build "* ]]; then
+            # Première Release depuis la 1.1 (titre sans numéro de build) :
+            # l'appli installée ne lit que les étiquettes v1.1.N, le titre
+            # porte la vraie version. Les suivantes : v1.2.1, v1.2.2…
+            tag="v1.1.$N"
+          else
+            tag="v$V"
+            if gh release view "$tag" --repo "$R" > /dev/null 2>&1; then
+              echo "::warning::La version $V est déjà publiée : monter VERSION (1.2.1…) pour livrer."
+              exit 0
+            fi
+          fi
+          # L'appli lit la version et le build dans le titre.
+          gh release create "$tag" ivhelper.apk \
+            --repo "$R" \
             --target "${{ github.sha }}" \
-            --title "ivHelper 1.1.${{ github.run_number }}" \
+            --title "ivHelper $V (build $N)" \
             --generate-notes \
             --latest

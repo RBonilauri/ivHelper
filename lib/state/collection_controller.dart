@@ -32,7 +32,25 @@ class SaveOptions {
     this.lucky = false,
     this.shiny = false,
     this.costume = false,
+    this.megaForm,
   });
+
+  /// Méga-évolution jouée dans les ligues méga, ou `null`.
+  final String? megaForm;
+
+  /// Copie avec [megaForm] remplacée.
+  SaveOptions withMegaForm(String? value) => SaveOptions(
+        league: league,
+        fastMove: fastMove,
+        chargedMove1: chargedMove1,
+        chargedMove2: chargedMove2,
+        shadow: shadow,
+        size: size,
+        lucky: lucky,
+        shiny: shiny,
+        costume: costume,
+        megaForm: value,
+      );
 
   /// Options d'une entrée existante.
   factory SaveOptions.of(CollectionEntry e) => SaveOptions(
@@ -45,6 +63,7 @@ class SaveOptions {
         lucky: e.lucky,
         shiny: e.shiny,
         costume: e.costume,
+        megaForm: e.megaForm,
       );
 
   /// Ligue du tag.
@@ -181,19 +200,24 @@ class CollectionController extends ChangeNotifier {
   }
 
   /// Enregistre [species] avec ses [iv] et les [options] ; le rang dans la
-  /// ligue choisie est calculé maintenant, puis à chaque chargement.
+  /// ligue choisie est calculé maintenant, puis à chaque chargement. Une
+  /// méga-évolution est enregistrée sous son espèce de base, avec la méga
+  /// comme forme jouée (sauf autre choix dans [options]).
   CollectionEntry add(
     Species species,
     Iv iv,
     double maxLevel,
     SaveOptions options,
   ) {
+    final base = repository.baseOf(species);
     final entry = _build(
       '${DateTime.now().microsecondsSinceEpoch}-${_counter++}',
-      species,
+      base,
       iv,
       maxLevel,
-      options,
+      species.isMega && options.megaForm == null
+          ? options.withMegaForm(species.nameFr)
+          : options,
     );
     _entries.add(entry);
     _changed();
@@ -328,6 +352,12 @@ class CollectionController extends ChangeNotifier {
       lucky: o.lucky,
       shiny: o.shiny,
       costume: o.costume,
+      // Seulement une méga de cette espèce.
+      megaForm: repository
+              .megasOf(species)
+              .any((m) => m.nameFr == o.megaForm)
+          ? o.megaForm
+          : null,
     );
   }
 

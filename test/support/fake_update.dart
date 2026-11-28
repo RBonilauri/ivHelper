@@ -4,9 +4,16 @@ import 'package:ivhelper/core/app_update.dart';
 import 'package:ivhelper/state/update_controller.dart';
 
 /// Réponse `releases/latest` de l'API GitHub pour la version 1.0.[build].
-String releaseJson(int build, {bool withApk = true}) => jsonEncode(
+String releaseJson(
+  int build, {
+  bool withApk = true,
+  String? tag,
+  String? name,
+}) =>
+    jsonEncode(
       <String, Object?>{
-        'tag_name': 'v1.0.$build',
+        'tag_name': tag ?? 'v1.0.$build',
+        if (name != null) 'name': name,
         'html_url': 'https://github.com/x/y/releases/tag/v1.0.$build',
         'assets': <Object?>[
           if (withApk)

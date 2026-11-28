@@ -10,6 +10,8 @@ String fakeMetaJson({
   String species = 'Flambusard',
   List<String> best = const <String>['Florges'],
   bool withAltaria = false,
+  List<Object?> megaMaster = const <Object?>[],
+  List<Object?> megaGreat = const <Object?>[],
 }) =>
     jsonEncode(<String, Object?>{
       'updated': updated,
@@ -64,8 +66,37 @@ String fakeMetaJson({
         ],
         'ultra': <Object?>[],
         'master': <Object?>[],
+        'megaGreat': megaGreat,
+        'megaMaster': megaMaster,
       },
     });
+
+/// Entrée de méta minimale (Feu/Vol, Calcination et Rapace).
+Map<String, Object?> fakeMetaEntry({
+  int rank = 1,
+  String name = 'Flambusard',
+  String? species = 'Flambusard',
+  bool shadow = false,
+  List<String> types = const <String>['fire', 'flying'],
+}) =>
+    <String, Object?>{
+      'rank': rank,
+      'name': name,
+      'species': species,
+      'shadow': shadow,
+      'types': types,
+      'score': 90,
+      'fast': <String, String>{
+        'id': 'INCINERATE',
+        'name': 'Calcination',
+        'type': 'fire',
+      },
+      'charged': <Object?>[
+        <String, String>{'id': 'BRAVE_BIRD', 'name': 'Rapace', 'type': 'flying'},
+      ],
+      'bestMatchups': <String>[],
+      'worstMatchups': <String>[],
+    };
 
 /// Source de méta en mémoire, sans réseau.
 class FakeMetaSource implements MetaSource {

@@ -7,7 +7,7 @@
 
 La table des multiplicateurs de PC (`lib/core/cp_multiplier.dart`) vient de `src/js/pokemon/Pokemon.js` de PvPoke (MIT).
 
-Formes écartées : variantes obscures, méga-évolutions, costumes. Les formes alternatives (Cheniti, Giratina, etc.) portent un libellé anglais entre parenthèses.
+Formes écartées : variantes obscures, costumes. Les méga-évolutions et primo-résurgences sorties (tag `mega` de PvPoke, `released` non faux) sont gardées sous le nom « Méga-<espèce>[ X|Y] » ou « Primo-<espèce> », avec `mega` = nom de l'espèce de base, la même famille et le même stade ; la méta y ajoute `megaGreat`, `megaUltra` et `megaMaster` (`src/data/rankings/mega/overall/rankings-<PC>.json`). Les formes alternatives (Cheniti, Giratina, etc.) portent un libellé anglais entre parenthèses.
 
 La table des types (`lib/core/poke_type.dart`) suit Pokémon GO : super efficace ×1,6, peu efficace ×0,625, immunité des jeux principaux ×0,390625.
 

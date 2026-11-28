@@ -45,7 +45,16 @@ class SavePokemonSheet extends StatefulWidget {
     this.initial,
     this.saveLabel = 'Enregistrer dans la collection',
     this.metaMoves,
+    this.megaForms = const <Species>[],
+    this.initialMega,
   });
+
+  /// Méga-évolutions de l'espèce, proposées comme forme jouée dans les
+  /// ligues méga (vide : rubrique absente).
+  final List<Species> megaForms;
+
+  /// Forme méga cochée au départ (nouvelle entrée).
+  final String? initialMega;
 
   /// Attaques recommandées par la méta, mises en évidence.
   final MetaMovesFor? metaMoves;
@@ -88,6 +97,7 @@ class _SavePokemonSheetState extends State<SavePokemonSheet> {
   late bool _lucky = widget.initial?.lucky ?? false;
   late bool _shiny = widget.initial?.shiny ?? false;
   late bool _costume = widget.initial?.costume ?? false;
+  late String? _mega = widget.initial?.megaForm ?? widget.initialMega;
 
   @override
   Widget build(BuildContext context) {
@@ -204,6 +214,24 @@ class _SavePokemonSheetState extends State<SavePokemonSheet> {
                 ),
             ],
           ),
+          if (widget.megaForms.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 12),
+            _Label('Méga jouée en ligue méga (facultatif)'),
+            Wrap(
+              spacing: 6,
+              children: <Widget>[
+                for (final m in widget.megaForms)
+                  ChoiceChip(
+                    key: ValueKey<String>('save-mega-${m.nameFr}'),
+                    avatar: const Icon(Icons.bolt, size: 18),
+                    label: Text(m.nameFr),
+                    selected: _mega == m.nameFr,
+                    onSelected: (on) =>
+                        setState(() => _mega = on ? m.nameFr : null),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           _Label('Taille (facultatif)'),
           Wrap(
@@ -265,6 +293,7 @@ class _SavePokemonSheetState extends State<SavePokemonSheet> {
                   lucky: _lucky,
                   shiny: _shiny,
                   costume: _costume,
+                  megaForm: _mega,
                 ),
               );
               Navigator.of(context).pop();

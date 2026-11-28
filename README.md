@@ -33,7 +33,7 @@ Une pastille flotte par-dessus Pokémon GO. Sur la fiche d'un Pokémon, touche �
 
 - ivHelper **capture l'écran et lit** le nom, les PC, les PV et les trois barres d'IV, et reconnaît le stade d'évolution.
 - **Tableau stades × ligues** avec rang et pourcentage ; une case choisit le stade et la ligue.
-- Pour la case choisie : **rang dans la méta** de la ligue, et **coût pour monter** au niveau visé (poussières, bonbons, bonbons L), recalculé selon chanceux, obscur ou purifié (pré-cochés quand l'écran les montre).
+- Pour la case choisie : **rang dans la méta** de la ligue (et de ses méga dans la ligue méga), et **coût pour monter** au niveau visé (poussières, bonbons, bonbons L), recalculé selon chanceux, obscur ou purifié (pré-cochés quand l'écran les montre).
 - **Enregistrer** dans la collection, et **Copier PVP#<rang>** pour renommer le Pokémon dans le jeu.
 - Tout se corrige à la main (espèce, barres, meilleur ami, décoché par défaut).
 
@@ -47,11 +47,12 @@ Il faut autoriser l'affichage par-dessus les autres applis et la capture d'écra
   - Panneau **Filtres** (replié par défaut), combinables : favoris, ligue, rang d'IV et rang de ligue (Top 1, 10, 50), types du Pokémon, attaques **Immédiate** ET/OU **Chargée** (par nom ou par type).
   - Tris : rang, Pokédex, nom, type, favoris, rang méta.
   - Fiche : attaques avec barres d'énergie et effets, favori, modifier, voir le rang, voir la fiche méta de sa ligue, supprimer (avec confirmation).
-- **Méta** : le top 300 PvPoke en Super, Hyper et Master (formes obscures comprises), mis à jour chaque jour.
+- **Méta** : le top 300 PvPoke en Super, Hyper et Master (formes obscures comprises), et en **Super, Hyper et Master méga** (bouton « Méga » sous les ligues : méga-évolutions admises), mis à jour chaque jour.
+- **Méga-évolutions** (version 1.2.0) : « Méga-Dracaufeu X », « Primo-Kyogre »… se cherchent sur l'accueil (rang, stats, types) et dans le team builder. À l'enregistrement d'un Pokémon qui a des méga, une case **« Méga jouée en ligue méga »** dit quelle forme tu joues ; la fiche l'affiche (« Méga : Méga-Dracaufeu X »). En ligue méga, ce Pokémon compte sous sa forme méga (badge « Dans ta collection », meilleure équipe avec les stats de la méga). Les méga ne sont jamais proposées là où le jeu ne les connaît pas (lecture d'écran de la pastille, chaînes de recherche : un Pokémon méga y est cherché sous son espèce de base).
   - Filtres : nom, types du Pokémon, types des attaques recommandées, « Possédés en <ligue> ».
   - Les Pokémon que tu as sont bordés de jaune avec ton meilleur rang.
   - Fiche : attaques recommandées, meilleurs matchs et pires adversaires (en jaune ceux que tu possèdes), « Voir le rang de mes IV », « Ajouter à mon équipe ».
-- **Team builder** : 3 Pokémon, saisis ou importés de la collection, une immédiate et deux chargées chacun ; faiblesses, résistances, couverture offensive, et bilan d'équipe repliable. L'équipe est conservée. Le bouton **« Ma meilleure équipe »** propose, pour la ligue Super, Hyper ou Master, les trois espèces de ta collection (taguées dans cette ligue) qui contrent le plus d'adversaires du top 50 de la méta PvPoke (duel estimé tour par tour avec tes IV et tes attaques : dégâts réels, énergie des attaques immédiates, coût des chargées, 0, 1 et 2 boucliers), avec le pourcentage couvert et les menaces restantes ; « Utiliser cette équipe » les place dans les trois emplacements.
+- **Team builder** : 3 Pokémon, saisis ou importés de la collection, une immédiate et deux chargées chacun ; faiblesses, résistances, couverture offensive, et bilan d'équipe repliable. L'équipe est conservée. Le bouton **« Ma meilleure équipe »** propose, pour la ligue Super, Hyper ou Master ou leur variante méga, les trois espèces de ta collection (taguées dans cette ligue) qui contrent le plus d'adversaires du top 50 de la méta PvPoke (duel estimé tour par tour avec tes IV et tes attaques : dégâts réels, énergie des attaques immédiates, coût des chargées, 0, 1 et 2 boucliers), avec le pourcentage couvert et les menaces restantes ; « Utiliser cette équipe » les place dans les trois emplacements.
 - **Table des types** : touche un type, ou deux pour un double type, pour voir sa défense et son attaque.
 - **Chaînes de recherche** : le texte à coller dans la recherche du jeu.
   - Onglet **Rang PvP** : la chaîne qui retrouve les meilleurs IV d'une espèce pour une ligue (top 10, 50 ou 100), et des chaînes prêtes à l'emploi.
@@ -68,7 +69,7 @@ L'app n'est pas sur le Play Store.
 
 **Première installation** : onglet **Releases** du dépôt, dernière version, télécharger `ivhelper.apk` et l'ouvrir sur le téléphone (autoriser les sources inconnues).
 
-**Mises à jour** : chaque fusion dans `main` publie une Release `v1.1.N` signée avec la clé fixe d'ivHelper. Au démarrage, l'app interroge GitHub ; si une version plus récente existe, une bannière propose « Mettre à jour ». L'APK se télécharge dans l'app, l'installeur d'Android s'ouvre et l'appli se ferme (pour ne pas laisser une seconde fiche dans les applis récentes) ; la nouvelle version garde ta collection, ton équipe et tes réglages. Le menu affiche la version installée et un bouton « Vérifier les mises à jour ». En cas d'échec, « Via le navigateur » ouvre l'APK directement.
+**Mises à jour** : chaque livraison dans `main` publie une Release signée avec la clé fixe d'ivHelper, numérotée par le fichier `VERSION` (1.2.0, puis 1.2.1, 1.2.2…) ; le titre porte aussi le numéro de build (« ivHelper 1.2.1 (build 175) »), que l'app compare au sien. Jusqu'à la 1.1, les Releases s'appelaient `v1.1.N`. Au démarrage, l'app interroge GitHub ; si une version plus récente existe, une bannière propose « Mettre à jour ». L'APK se télécharge dans l'app, l'installeur d'Android s'ouvre et l'appli se ferme (pour ne pas laisser une seconde fiche dans les applis récentes) ; la nouvelle version garde ta collection, ton équipe et tes réglages. Le menu affiche la version installée et un bouton « Vérifier les mises à jour ». En cas d'échec, « Via le navigateur » ouvre l'APK directement.
 
 **Clé de signature** : la CI signe avec la clé fournie par les secrets du dépôt `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` et `ANDROID_KEY_PASSWORD` (`tool/configure_signing.py`). Sans ces secrets, l'APK est signé avec une clé de débogage et aucune Release n'est publiée. Les APK de chaque exécution restent disponibles en artefact `ivhelper-apk` dans l'onglet Actions.
 
