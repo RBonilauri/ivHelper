@@ -61,14 +61,28 @@ int computeHp(BaseStats base, Iv iv, double level) {
   return math.max(((base.sta + iv.sta) * cpm(level)).floor(), 10);
 }
 
-/// Squelette.
+/// Plus haut niveau (par demi-pas, jusqu'à [maxLevel]) dont le PC de [base]
+/// avec ces [iv] ne dépasse pas [cpCap] ; 1 si même le niveau 1 le dépasse.
 double levelUnderCap(
   BaseStats base,
   Iv iv,
   int cpCap, {
   double maxLevel = 50,
-}) =>
-    0;
+}) {
+  var lo = 0;
+  var hi = ((maxLevel - 1) * 2).round();
+  var found = 0;
+  while (lo <= hi) {
+    final mid = (lo + hi) >> 1;
+    if (computeCp(base, iv, 1 + mid / 2) <= cpCap) {
+      found = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return 1 + found / 2;
+}
 
 /// Produit des stats (attaque × défense × PV) utilisé pour classer les IV.
 double statProduct(BaseStats base, Iv iv, double level) {

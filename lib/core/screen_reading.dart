@@ -380,6 +380,8 @@ ScanResult identify(SpeciesRepository repo, ScreenText text, Iv? iv) {
   }
   if (iv != null && cp != null && hp != null) {
     for (final s in repo.all) {
+      // Une méga n'apparaît jamais sur la fiche d'un Pokémon du stockage.
+      if (s.isMega) continue;
       if (text.types.isNotEmpty &&
           !(s.types.length == text.types.length &&
               s.types.every(text.types.contains))) {

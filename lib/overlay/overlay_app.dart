@@ -408,6 +408,7 @@ class _OverlayHomeState extends State<OverlayHome> {
                     _league,
                   ),
                   meta: widget.meta,
+                  megas: widget.repository.megasOf(_selected!),
                   currentLevel: _currentLevel,
                   evolves: _selected != _species,
                   lucky: _lucky,
@@ -516,10 +517,11 @@ class _SpeciesPicker extends StatelessWidget {
         final text = value.text.trim();
         if (text.isEmpty || text == initial) return const <Species>[];
         final exact = repository.lookup(text);
+        // Pas de méga : elles n'apparaissent jamais sur une fiche du jeu.
         return <Species>[
-          if (exact != null) exact,
-          for (final s in repository.suggest(text, max: 6))
-            if (!identical(s, exact)) s,
+          if (exact != null && !exact.isMega) exact,
+          for (final s in repository.suggest(text, max: 8))
+            if (!identical(s, exact) && !s.isMega) s,
         ];
       },
       onSelected: onSelected,
@@ -542,6 +544,7 @@ class _LeagueDetails extends StatelessWidget {
     required this.league,
     required this.entry,
     required this.meta,
+    required this.megas,
     required this.currentLevel,
     required this.evolves,
     required this.lucky,
@@ -554,6 +557,9 @@ class _LeagueDetails extends StatelessWidget {
   final League league;
   final RankEntry entry;
   final MetaSnapshot? meta;
+
+  /// Méga-évolutions de l'espèce (ligne de la ligue méga).
+  final List<Species> megas;
   final double? currentLevel;
   final bool evolves;
   final bool lucky;
@@ -597,6 +603,12 @@ class _LeagueDetails extends StatelessWidget {
               key: const ValueKey<String>('meta-rank'),
               style: theme.textTheme.titleSmall,
             ),
+            if (megaLine(meta, megas, league) case final line?)
+              Text(
+                line,
+                key: const ValueKey<String>('mega-rank'),
+                style: theme.textTheme.bodySmall,
+              ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,

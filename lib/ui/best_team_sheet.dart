@@ -21,10 +21,8 @@ const String bestTeamExplanation =
     'chargées. Ton Pokémon le contre s\'il gagne avec 0, 1 et 2 boucliers au '
     'moins deux fois sur trois. Sans attaques connues, on se rabat sur les '
     'matchs PvPoke et les types. À égalité : meilleure note méta, puis '
-    'meilleur rang d\'IV.';
-
-/// Ligues proposées (pas de méta en Mini).
-const List<League> _leagues = <League>[League.great, League.ultra, League.master];
+    'meilleur rang d\'IV. En ligue méga, un Pokémon dont la case « Méga » '
+    'est cochée se bat sous cette forme.';
 
 /// Nombre de menaces affichées par proposition.
 const int _threatsShown = 5;
@@ -58,7 +56,8 @@ class BestTeamSheet extends StatefulWidget {
 }
 
 class _BestTeamSheetState extends State<BestTeamSheet> {
-  League _league = League.great;
+  /// Ligue choisie (avec ou sans méga ; pas de méta en Mini).
+  MetaLeague _board = MetaLeague.great;
 
   /// Propositions déjà calculées, par méta et ligue (les duels sont
   /// coûteux).
@@ -68,12 +67,20 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
     return _cache.putIfAbsent('${data.updated}|${metaLeague.key}', () {
       final opponents = data.leagues[metaLeague] ?? const <MetaEntry>[];
       final foes = opponents.take(50).toList();
+      final league = metaLeague.league;
       return bestTeams(
-        teamCandidates(widget.rows, _league, data, moves: widget.moves),
+        teamCandidates(
+          widget.rows,
+          league,
+          data,
+          moves: widget.moves,
+          board: metaLeague,
+          repository: widget.repository,
+        ),
         foes,
         opponentFighters: <Fighter?>[
           for (final o in foes)
-            metaFighter(o, _league, widget.repository, widget.moves),
+            metaFighter(o, league, widget.repository, widget.moves),
         ],
       );
     });
@@ -86,10 +93,9 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
       listenable: widget.meta,
       builder: (context, _) {
         final data = widget.meta.data;
-        final metaLeague = metaLeagueOf(_league);
-        final proposals = data == null || metaLeague == null
+        final proposals = data == null
             ? const <TeamProposal>[]
-            : _proposals(data, metaLeague);
+            : _proposals(data, _board);
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -105,13 +111,16 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Wrap(
                 spacing: 8,
+                runSpacing: 4,
                 children: <Widget>[
-                  for (final l in _leagues)
+                  for (final l in MetaLeague.values)
                     ChoiceChip(
                       key: ValueKey<String>('best-league-${l.key}'),
+                      avatar:
+                          l.isMega ? const Icon(Icons.bolt, size: 18) : null,
                       label: Text(l.label),
-                      selected: l == _league,
-                      onSelected: (_) => setState(() => _league = l),
+                      selected: l == _board,
+                      onSelected: (_) => setState(() => _board = l),
                     ),
                 ],
               ),
@@ -122,7 +131,7 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
             else if (proposals.isEmpty)
               _Message(
                 'Il faut au moins trois espèces différentes tagguées en '
-                'ligue ${_league.label} dans ta collection.',
+                'ligue ${_board.league.label} dans ta collection.',
               )
             else
               Flexible(

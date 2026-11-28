@@ -14,6 +14,26 @@ void main() {
     expect(r.isNewerThan(42), isFalse);
   });
 
+  test('version 1.2.0 et suivantes : numéro de build dans le titre', () {
+    final r = parseLatestRelease(
+      releaseJson(0, tag: 'v1.2.1', name: 'ivHelper 1.2.1 (build 175)'),
+    )!;
+    expect(r.buildNumber, 175);
+    expect(r.versionName, '1.2.1');
+    // Passage à la 1.2.0 : étiquette lisible par l'appli 1.1, titre 1.2.0.
+    final first = parseLatestRelease(
+      releaseJson(0, tag: 'v1.1.170', name: 'ivHelper 1.2.0 (build 170)'),
+    )!;
+    expect(first.buildNumber, 170);
+    expect(first.versionName, '1.2.0');
+    // Étiquette 1.2.0 sans numéro de build dans le titre : refusée (sinon
+    // lue comme le build 0).
+    expect(
+      parseLatestRelease(releaseJson(0, tag: 'v1.2.0', name: 'ivHelper 1.2.0')),
+      isNull,
+    );
+  });
+
   test('parseLatestRelease refuse une Release sans APK ou mal étiquetée', () {
     expect(parseLatestRelease(releaseJson(3, withApk: false)), isNull);
     expect(parseLatestRelease('{"tag_name":"latest","assets":[]}'), isNull);

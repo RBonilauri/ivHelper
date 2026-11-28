@@ -214,7 +214,11 @@ class _AdvancedSearchViewState extends State<AdvancedSearchView> {
                   if (_speciesQuery.trim().isNotEmpty)
                     _Suggestions(
                       children: <Widget>[
-                        for (final s in widget.repository.suggest(_speciesQuery))
+                        // Pas de méga : le stockage du jeu ne les connaît pas.
+                        for (final s in widget.repository
+                            .suggest(_speciesQuery, max: 8)
+                            .where((s) => !s.isMega)
+                            .take(5))
                           for (final family in <bool>[false, true])
                             ActionChip(
                               key: ValueKey<String>(

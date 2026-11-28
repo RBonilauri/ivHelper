@@ -4,6 +4,7 @@ import 'meta.dart';
 import 'moves.dart';
 import 'poke_type.dart';
 import 'species_repository.dart';
+import 'stats.dart';
 
 /// Pokémon de la collection pris en compte pour « Ma meilleure équipe ».
 class TeamCandidate {
@@ -268,11 +269,12 @@ List<TeamCandidate> teamCandidates(
   MetaLeague? board,
   SpeciesRepository? repository,
 }) {
-  final metaLeague = metaLeagueOf(league);
+  final metaLeague = board ?? metaLeagueOf(league);
   if (metaLeague == null) return const <TeamCandidate>[];
   return <TeamCandidate>[
     for (final row in rows)
-      if (row.entry.league == league) _candidate(row, metaLeague, meta, moves),
+      if (row.entry.league == league)
+        _candidate(row, metaLeague, meta, moves, repository),
   ];
 }
 
@@ -281,9 +283,26 @@ TeamCandidate _candidate(
   MetaLeague league,
   MetaSnapshot meta,
   MoveBook? moves,
+  SpeciesRepository? repository,
 ) {
-  final shadow = row.entry.shadow == ShadowState.shadow;
-  final entry = meta.entryFor(row.entry.speciesName, league, shadow: shadow);
+  // Ligue méga : la forme méga cochée, avec ses stats, au plus haut niveau
+  // sous la limite de PC.
+  final megaName = row.entry.megaForm;
+  final mega = league.isMega && megaName != null
+      ? repository?.findByName(megaName)
+      : null;
+  final playsMega = mega != null && mega.isMega && mega.nameFr == megaName;
+  final species = playsMega ? mega : row.species;
+  final level = playsMega
+      ? levelUnderCap(
+          species.base,
+          row.entry.iv,
+          league.league.cpCap,
+          maxLevel: row.entry.maxLevel,
+        )
+      : row.entry.level;
+  final shadow = !playsMega && row.entry.shadow == ShadowState.shadow;
+  final entry = meta.entryFor(species.nameFr, league, shadow: shadow);
   final recordedFast = <Move>[
     for (final m in row.recordedMoves)
       if (m.isFast) m,
@@ -299,10 +318,10 @@ TeamCandidate _candidate(
         if (moves[c.id] case final move?) move,
   ];
   final fighter = Fighter.of(
-    base: row.species.base,
+    base: species.base,
     iv: row.entry.iv,
-    level: row.entry.level,
-    types: row.species.types,
+    level: level,
+    types: species.types,
     fast: recordedFast.isNotEmpty ? recordedFast.first : metaFast,
     charged: recordedCharged.isNotEmpty ? recordedCharged : metaCharged,
     shadow: shadow,
@@ -320,9 +339,9 @@ TeamCandidate _candidate(
   }
   return TeamCandidate(
     id: row.entry.id,
-    species: row.entry.speciesName,
+    species: species.nameFr,
     shadow: shadow,
-    types: row.species.types,
+    types: species.types,
     moveTypes: _distinct(moveTypes),
     ivRank: row.entry.rank,
     metaName: entry?.name,

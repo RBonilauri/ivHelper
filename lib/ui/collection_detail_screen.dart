@@ -143,6 +143,7 @@ class CollectionDetailScreen extends StatelessWidget {
         initial: e,
         saveLabel: 'Mettre à jour',
         metaMoves: metaMoves,
+        megaForms: collection.repository.megasOf(row.species),
         rankFor: (league) =>
             collection.rankFor(row.species, e.iv, e.maxLevel, league),
         onSave: (options) => collection.update(e.id, options),
@@ -273,6 +274,20 @@ class _Detail extends StatelessWidget {
                     if (metaRank != null) ...<Widget>[
                       const SizedBox(height: 10),
                       _MetaRankBanner(text: metaRank!.$1, ranked: metaRank!.$2),
+                    ],
+                    if (e.megaForm != null) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: <Widget>[
+                          const Icon(Icons.bolt, size: 18),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Méga : ${e.megaForm}',
+                            key: const ValueKey<String>('detail-mega'),
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ],
+                      ),
                     ],
                     const SizedBox(height: 8),
                     EntryAttributes(e, withLabels: true),
