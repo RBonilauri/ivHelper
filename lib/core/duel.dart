@@ -342,3 +342,6 @@ Fighter? metaFighter(
     shadow: entry.shadow,
   );
 }
+
+/// Squelette.
+double moveDamage(Move move, List<PokeType> types) => 0;

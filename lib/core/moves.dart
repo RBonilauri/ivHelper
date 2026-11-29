@@ -56,7 +56,11 @@ class Move {
     this.effects = const <StatChange>[],
     this.energyGain = 0,
     this.turns = 1,
+    this.megaBonus = false,
   });
+
+  /// Squelette.
+  final bool megaBonus;
 
   /// Énergie rapportée par une attaque immédiate (0 si inconnue ou
   /// chargée).
