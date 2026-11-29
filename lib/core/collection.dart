@@ -89,16 +89,13 @@ class CollectionEntry {
     this.shiny = false,
     this.costume = false,
     this.favorite = false,
-    this.megaForm,
     this.megaForms = const <String>[],
   });
 
-  /// Squelette.
-  final List<String> megaForms;
+  /// Méga-évolutions jouées dans les ligues méga (« Méga-Dracaufeu X »,
+  /// « Méga-Dracaufeu Y »), vide sinon.
 
-  /// Méga-évolution jouée dans les ligues méga (« Méga-Dracaufeu X »), ou
-  /// `null`.
-  final String? megaForm;
+  final List<String> megaForms;
 
   /// Lit une entrée enregistrée, ou `null` si elle est illisible.
   static CollectionEntry? fromJson(Object? raw) {
@@ -143,7 +140,7 @@ class CollectionEntry {
       shiny: raw['shiny'] == true,
       costume: raw['costume'] == true,
       favorite: raw['favorite'] == true,
-      megaForm: str('mega'),
+      megaForms: _megaForms(raw),
     );
   }
 
@@ -221,7 +218,7 @@ class CollectionEntry {
         shiny: shiny,
         costume: costume,
         favorite: value,
-        megaForm: megaForm,
+        megaForms: megaForms,
       );
 
   /// Copie avec le rang, le pourcentage, les PC et le niveau remplacés.
@@ -250,7 +247,7 @@ class CollectionEntry {
         shiny: shiny,
         costume: costume,
         favorite: favorite,
-        megaForm: megaForm,
+        megaForms: megaForms,
       );
 
   /// Vrai si c'est le meilleur rang possible dans sa ligue.
@@ -282,7 +279,7 @@ class CollectionEntry {
         'shiny': shiny,
         'costume': costume,
         'favorite': favorite,
-        if (megaForm != null) 'mega': megaForm,
+        if (megaForms.isNotEmpty) 'megas': megaForms,
       };
 }
 
@@ -365,7 +362,9 @@ class CollectionFilter {
     this.megaOnly = false,
   });
 
-  /// Squelette.
+  /// Vrai pour ne garder que les Pokémon avec au moins une forme méga
+  /// cochée (le rang méta est alors celui de leur meilleure méga, dans la
+  /// ligue méga de leur tag).
   final bool megaOnly;
 
   /// Texte cherché dans le nom de l'espèce (accents et majuscules ignorés ;
@@ -418,7 +417,8 @@ class CollectionFilter {
       (types.isEmpty ? 0 : 1) +
       (filtersFast ? 1 : 0) +
       (filtersCharged ? 1 : 0) +
-      (favoritesOnly ? 1 : 0);
+      (favoritesOnly ? 1 : 0) +
+      (megaOnly ? 1 : 0);
 
   /// Copie avec les champs donnés remplacés ; [clearLeague], [clearMaxRank] et
   /// [clearMaxMetaRank] retirent ces filtres.
@@ -452,6 +452,7 @@ class CollectionFilter {
         chargedTypes: chargedTypes ?? this.chargedTypes,
         movesEither: movesEither ?? this.movesEither,
         query: query ?? this.query,
+        megaOnly: megaOnly ?? this.megaOnly,
       );
 
   /// Vrai si [row] passe tous les filtres ; [metaRankOf] donne le rang méta
@@ -463,6 +464,7 @@ class CollectionFilter {
       return false;
     }
     if (favoritesOnly && !e.favorite) return false;
+    if (megaOnly && e.megaForms.isEmpty) return false;
     if (league != null && e.league != league) return false;
     final max = maxRank;
     if (max != null && e.rank > max) return false;
@@ -582,4 +584,13 @@ Map<PokeType, int> moveTypeCounts(
     }
   }
   return counts;
+}
+
+/// Formes méga d'une entrée enregistrée : liste « megas », ou la forme unique
+/// « mega » de la version 1.2.0.
+List<String> _megaForms(Map<String, dynamic> raw) {
+  final list = raw['megas'];
+  if (list is List<dynamic>) return <String>[...list.whereType<String>()];
+  final one = raw['mega'];
+  return one is String && one.isNotEmpty ? <String>[one] : const <String>[];
 }

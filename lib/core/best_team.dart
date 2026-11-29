@@ -192,14 +192,11 @@ List<TeamProposal> bestTeams(
   final scored = <_Scored>[];
   for (var x = 0; x < pool.length; x++) {
     for (var y = x + 1; y < pool.length; y++) {
-      if (unique[pool[x]].species == unique[pool[y]].species) continue;
+      if (_clash(unique[pool[x]], unique[pool[y]])) continue;
       for (var z = y + 1; z < pool.length; z++) {
         final idx = <int>[pool[x], pool[y], pool[z]];
         final team = <TeamCandidate>[for (final i in idx) unique[i]];
-        if (team[2].species == team[0].species ||
-            team[2].species == team[1].species) {
-          continue;
-        }
+        if (_clash(team[2], team[0]) || _clash(team[2], team[1])) continue;
         final covered = <bool>[
           for (var i = 0; i < n; i++)
             masks[idx[0]][i] || masks[idx[1]][i] || masks[idx[2]][i],
@@ -238,6 +235,11 @@ List<TeamProposal> bestTeams(
   ];
 }
 
+/// Vrai si [a] et [b] ne peuvent pas être dans la même équipe : même
+/// espèce, ou même Pokémon de la collection sous deux formes méga.
+bool _clash(TeamCandidate a, TeamCandidate b) =>
+    a.species == b.species || a.id == b.id;
+
 class _Scored {
   _Scored(this.team, this.covered, this.coverage, this.metaScore, this.ivRanks);
 
@@ -274,25 +276,37 @@ List<TeamCandidate> teamCandidates(
   return <TeamCandidate>[
     for (final row in rows)
       if (row.entry.league == league)
-        _candidate(row, metaLeague, meta, moves, repository),
+        for (final form in _formsOf(row, metaLeague, repository))
+          _candidate(row, form, metaLeague, meta, moves),
   ];
+}
+
+/// Formes jouées par [row] dans [league] : en ligue méga, chaque forme méga
+/// cochée (un candidat par forme, même identifiant) ; sinon l'espèce.
+List<Species> _formsOf(
+  CollectionRow row,
+  MetaLeague league,
+  SpeciesRepository? repository,
+) {
+  if (!league.isMega || repository == null) return <Species>[row.species];
+  final megas = <Species>[
+    for (final name in row.entry.megaForms)
+      if (repository.findByName(name) case final s?
+          when s.isMega && s.nameFr == name)
+        s,
+  ];
+  return megas.isEmpty ? <Species>[row.species] : megas;
 }
 
 TeamCandidate _candidate(
   CollectionRow row,
+  Species species,
   MetaLeague league,
   MetaSnapshot meta,
   MoveBook? moves,
-  SpeciesRepository? repository,
 ) {
-  // Ligue méga : la forme méga cochée, avec ses stats, au plus haut niveau
-  // sous la limite de PC.
-  final megaName = row.entry.megaForm;
-  final mega = league.isMega && megaName != null
-      ? repository?.findByName(megaName)
-      : null;
-  final playsMega = mega != null && mega.isMega && mega.nameFr == megaName;
-  final species = playsMega ? mega : row.species;
+  // Forme méga : ses stats, au plus haut niveau sous la limite de PC.
+  final playsMega = species.isMega;
   final level = playsMega
       ? levelUnderCap(
           species.base,
