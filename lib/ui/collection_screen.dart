@@ -62,7 +62,11 @@ class CollectionScreen extends StatelessWidget {
         child: ListenableBuilder(
           listenable: collection,
           builder: (context, _) {
-            final metaRankOf = metaLink?.metaRankOf;
+            // « Méga uniquement » : rang de la meilleure forme méga dans la
+            // ligue méga du tag (filtre, tri et étiquette « Méta #n »).
+            final metaRankOf = collection.filter.megaOnly
+                ? metaLink?.megaRankOf
+                : metaLink?.metaRankOf;
             final rows = collection.visibleRowsWith(metaRankOf);
             // Mosaïque : au moins 3 colonnes, une de plus par 140 dp de
             // largeur disponible (marges de 16 dp de chaque côté).
@@ -345,6 +349,9 @@ class _FilterPanel extends StatelessWidget {
     final filter = collection.filter;
     final favoriteCount =
         collection.visibleRowsUnfiltered.where((r) => r.entry.favorite).length;
+    final megaCount = collection.visibleRowsUnfiltered
+        .where((r) => r.entry.megaForms.isNotEmpty)
+        .length;
     void set(CollectionFilter Function(CollectionFilter current) change) =>
         // Toujours partir du filtre actuel, pas de celui de cet affichage :
         // deux appuis rapides ne s'écrasent pas.
@@ -367,6 +374,16 @@ class _FilterPanel extends StatelessWidget {
               title: Text('Favoris uniquement ($favoriteCount)'),
               value: filter.favoritesOnly,
               onChanged: (on) => set((f) => f.copyWith(favoritesOnly: on)),
+            ),
+            SwitchListTile(
+              key: const ValueKey<String>('mega-only'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              secondary: const Icon(Icons.bolt),
+              title: Text('Méga uniquement ($megaCount)'),
+              subtitle: const Text('Rang méta dans la ligue méga'),
+              value: filter.megaOnly,
+              onChanged: (on) => set((f) => f.copyWith(megaOnly: on)),
             ),
             _ChoiceLine<League?>(
               title: 'Ligue',

@@ -16,7 +16,14 @@ import 'info_button.dart';
 /// Lien d'un Pokémon de la collection vers sa fiche méta.
 class CollectionMetaLink {
   /// Crée le lien.
-  const CollectionMetaLink({required this.entryFor, required this.actions});
+  const CollectionMetaLink({
+    required this.entryFor,
+    required this.actions,
+    this.rankOf,
+  });
+
+  /// Rang de l'espèce [name] dans la méta [league], ou `null` (formes méga).
+  final int? Function(String name, MetaLeague league)? rankOf;
 
   /// Entrée méta de [entry] dans [league] (même espèce, forme obscure si
   /// possible), ou `null` si l'espèce n'y est pas classée.
@@ -30,6 +37,20 @@ class CollectionMetaLink {
   int? metaRankOf(CollectionEntry entry) {
     final league = MetaLeague.fromKey(entry.league.key);
     return league == null ? null : entryFor(entry, league)?.rank;
+  }
+
+  /// Meilleur rang des formes méga de [entry] dans la ligue méga de son tag,
+  /// ou `null` (aucune forme méga, ligue mini, non classée).
+  int? megaRankOf(CollectionEntry entry) {
+    final league = MetaLeague.fromKey(entry.league.key)?.mega;
+    final lookup = rankOf;
+    if (league == null || lookup == null) return null;
+    int? best;
+    for (final name in entry.megaForms) {
+      final r = lookup(name, league);
+      if (r != null && (best == null || r < best)) best = r;
+    }
+    return best;
   }
 }
 
@@ -275,14 +296,14 @@ class _Detail extends StatelessWidget {
                       const SizedBox(height: 10),
                       _MetaRankBanner(text: metaRank!.$1, ranked: metaRank!.$2),
                     ],
-                    if (e.megaForm != null) ...<Widget>[
+                    if (e.megaForms.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 8),
                       Row(
                         children: <Widget>[
                           const Icon(Icons.bolt, size: 18),
                           const SizedBox(width: 4),
                           Text(
-                            'Méga : ${e.megaForm}',
+                            'Méga : ${e.megaForms.join(', ')}',
                             key: const ValueKey<String>('detail-mega'),
                             style: theme.textTheme.bodyMedium,
                           ),

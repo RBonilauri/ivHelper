@@ -32,14 +32,14 @@ class SaveOptions {
     this.lucky = false,
     this.shiny = false,
     this.costume = false,
-    this.megaForm,
+    this.megaForms = const <String>[],
   });
 
-  /// Méga-évolution jouée dans les ligues méga, ou `null`.
-  final String? megaForm;
+  /// Méga-évolutions jouées dans les ligues méga (vide : aucune).
+  final List<String> megaForms;
 
-  /// Copie avec [megaForm] remplacée.
-  SaveOptions withMegaForm(String? value) => SaveOptions(
+  /// Copie avec [megaForms] remplacées.
+  SaveOptions withMegaForms(List<String> value) => SaveOptions(
         league: league,
         fastMove: fastMove,
         chargedMove1: chargedMove1,
@@ -49,7 +49,7 @@ class SaveOptions {
         lucky: lucky,
         shiny: shiny,
         costume: costume,
-        megaForm: value,
+        megaForms: value,
       );
 
   /// Options d'une entrée existante.
@@ -63,7 +63,7 @@ class SaveOptions {
         lucky: e.lucky,
         shiny: e.shiny,
         costume: e.costume,
-        megaForm: e.megaForm,
+        megaForms: e.megaForms,
       );
 
   /// Ligue du tag.
@@ -215,8 +215,8 @@ class CollectionController extends ChangeNotifier {
       base,
       iv,
       maxLevel,
-      species.isMega && options.megaForm == null
-          ? options.withMegaForm(species.nameFr)
+      species.isMega && options.megaForms.isEmpty
+          ? options.withMegaForms(<String>[species.nameFr])
           : options,
     );
     _entries.add(entry);
@@ -352,12 +352,11 @@ class CollectionController extends ChangeNotifier {
       lucky: o.lucky,
       shiny: o.shiny,
       costume: o.costume,
-      // Seulement une méga de cette espèce.
-      megaForm: repository
-              .megasOf(species)
-              .any((m) => m.nameFr == o.megaForm)
-          ? o.megaForm
-          : null,
+      // Seulement des méga de cette espèce, sans doublon.
+      megaForms: <String>[
+        for (final m in o.megaForms.toSet())
+          if (repository.megasOf(species).any((s) => s.nameFr == m)) m,
+      ],
     );
   }
 

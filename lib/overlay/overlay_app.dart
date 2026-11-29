@@ -218,6 +218,7 @@ class _OverlayHomeState extends State<OverlayHome> {
               shadow: shadow == ShadowState.shadow,
             ) ??
             const <String>[],
+        megaForms: widget.repository.megasOf(species),
         rankFor: (league) =>
             _collection.rankFor(species, _iv, _maxLevel, league),
         onSave: (options) {

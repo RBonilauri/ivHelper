@@ -160,6 +160,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 shadow: entry.shadow == ShadowState.shadow,
               ),
               actions: _metaActions,
+              rankOf: (name, league) =>
+                  _meta.data?.entryFor(name, league)?.rank,
             ),
           ),
         ),
@@ -366,7 +368,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         isOwned: (name) {
           final n = name.replaceFirst(' (Obscur)', '');
           return _collection.ownedSpecies.contains(n) ||
-              _collection.entries.any((e) => e.megaForm == n);
+              _collection.entries.any((e) => e.megaForms.contains(n));
         },
         checkIvs: _checkIvs,
         addToTeam: (context, entry) => unawaited(_addToTeam(context, entry)),
@@ -395,7 +397,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     for (final e in _collection.entries) {
       if (e.league != target) continue;
       if (isMega) {
-        if (e.megaForm != name) continue;
+        if (!e.megaForms.contains(name)) continue;
       } else {
         if (e.speciesName != name) continue;
         if ((e.shadow == ShadowState.shadow) != entry.shadow) continue;

@@ -340,8 +340,7 @@ void main() {
     expect(const CollectionFilter().copyWith(query: 'sal').query, 'sal');
   });
 
-  test('forme méga jouée : enregistrée, relue, absente des anciennes entrées',
-      () {
+  test('formes méga jouées : plusieurs, relues, ancien format accepté', () {
     final e = CollectionEntry(
       id: 'm',
       speciesName: 'Dracaufeu',
@@ -352,18 +351,50 @@ void main() {
       percent: 100,
       cp: 3000,
       level: 50,
-      megaForm: 'Méga-Dracaufeu Y',
+      megaForms: const <String>['Méga-Dracaufeu X', 'Méga-Dracaufeu Y'],
     );
     final back = CollectionEntry.fromJson(
       jsonDecode(jsonEncode(e.toJson())) as Map<String, dynamic>,
     )!;
-    expect(back.megaForm, 'Méga-Dracaufeu Y');
-    expect(back.withFavorite(true).megaForm, 'Méga-Dracaufeu Y');
+    const both = <String>['Méga-Dracaufeu X', 'Méga-Dracaufeu Y'];
+    expect(back.megaForms, both);
+    expect(back.withFavorite(true).megaForms, both);
     expect(
-      back.withRank(rank: 2, percent: 99, cp: 2900, level: 49).megaForm,
-      'Méga-Dracaufeu Y',
+      back.withRank(rank: 2, percent: 99, cp: 2900, level: 49).megaForms,
+      both,
     );
-    final old = Map<String, dynamic>.of(e.toJson())..remove('mega');
-    expect(CollectionEntry.fromJson(old)!.megaForm, isNull);
+    // Version 1.2.0 : une seule forme, sous « mega ».
+    final v120 = Map<String, dynamic>.of(e.toJson())
+      ..remove('megas')
+      ..['mega'] = 'Méga-Dracaufeu Y';
+    expect(CollectionEntry.fromJson(v120)!.megaForms, <String>['Méga-Dracaufeu Y']);
+    final old = Map<String, dynamic>.of(e.toJson())..remove('megas');
+    expect(CollectionEntry.fromJson(old)!.megaForms, isEmpty);
+  });
+
+  test('filtre « Méga uniquement » : au moins une forme méga cochée', () {
+    final plain = _rows.first;
+    final mega = CollectionRow(
+      entry: CollectionEntry(
+        id: 'mega',
+        speciesName: plain.entry.speciesName,
+        iv: plain.entry.iv,
+        maxLevel: 50,
+        league: plain.entry.league,
+        rank: plain.entry.rank,
+        percent: plain.entry.percent,
+        cp: plain.entry.cp,
+        level: plain.entry.level,
+        megaForms: const <String>['Méga-X'],
+      ),
+      species: plain.species,
+      recordedMoves: const <Move>[],
+      learnableMoves: const <Move>[],
+    );
+    const f = CollectionFilter(megaOnly: true);
+    expect(f.accepts(mega), isTrue);
+    expect(f.accepts(plain), isFalse);
+    expect(f.activeCount, 1);
+    expect(const CollectionFilter().copyWith(megaOnly: true).megaOnly, isTrue);
   });
 }

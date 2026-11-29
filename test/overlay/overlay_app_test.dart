@@ -278,5 +278,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pas de méta en ligue Mini'), findsOneWidget);
   });
-}
 
+  testWidgets('enregistrer depuis la pastille : formes méga à cocher',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const megaCrobat = Species(
+      dex: 169,
+      nameFr: 'Méga-Nostenfer',
+      base: BaseStats(250, 200, 198),
+      types: _types,
+      familyId: 'FAMILY_ZUBAT',
+      stage: 2,
+      megaOf: 'Nostenfer',
+    );
+    final repo = SpeciesRepository(
+      const <Species>[_zubat, _golbat, _crobat, megaCrobat],
+    );
+    final store = MemorySettingsStore();
+    await tester.pumpWidget(
+      OverlayApp(
+        repository: repo,
+        moves: MoveBook(const <Move>[]),
+        settings: SettingsController(store),
+        window: FakeOverlayWindow(),
+        scanner: FakeScreenScanner(
+          ScanResult(
+            species: _zubat,
+            family: repo.familyOf(_zubat),
+            iv: const Iv(0, 13, 10),
+            text: const ScreenText(cp: 24, hpMax: 21),
+            level: 2,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('overlay-bubble')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('cell-Nostenfer-ultra')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer Nostenfer (Hyper)'));
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const ValueKey<String>('save-mega-Méga-Nostenfer'));
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Enregistrer dans la collection'));
+    await tester.tap(find.text('Enregistrer dans la collection'));
+    await tester.pumpAndSettle();
+    expect(await store.readCollection(), contains('Méga-Nostenfer'));
+    await tester.pump(const Duration(seconds: 5));
+  });
+}

@@ -97,7 +97,12 @@ class _SavePokemonSheetState extends State<SavePokemonSheet> {
   late bool _lucky = widget.initial?.lucky ?? false;
   late bool _shiny = widget.initial?.shiny ?? false;
   late bool _costume = widget.initial?.costume ?? false;
-  late String? _mega = widget.initial?.megaForm ?? widget.initialMega;
+  /// Formes méga cochées (plusieurs possibles : Méga-Dracaufeu X et Y).
+  late final Set<String> _megas = <String>{
+    ...?widget.initial?.megaForms,
+    if (widget.initial == null && widget.initialMega != null)
+      widget.initialMega!,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +206,7 @@ class _SavePokemonSheetState extends State<SavePokemonSheet> {
           _Label('Forme (facultatif)'),
           Wrap(
             spacing: 6,
+            runSpacing: 4,
             children: <Widget>[
               for (final s in <ShadowState>[
                 ShadowState.shadow,
@@ -212,26 +218,25 @@ class _SavePokemonSheetState extends State<SavePokemonSheet> {
                   onSelected: (on) =>
                       setState(() => _shadow = on ? s : ShadowState.none),
                 ),
+              // Formes méga jouées en ligue méga, à cocher (plusieurs).
+              for (final m in widget.megaForms)
+                FilterChip(
+                  key: ValueKey<String>('save-mega-${m.nameFr}'),
+                  avatar: const Icon(Icons.bolt, size: 18),
+                  showCheckmark: false,
+                  label: Text(m.nameFr),
+                  tooltip: 'Jouée en ligue méga',
+                  selected: _megas.contains(m.nameFr),
+                  onSelected: (on) => setState(() {
+                    if (on) {
+                      _megas.add(m.nameFr);
+                    } else {
+                      _megas.remove(m.nameFr);
+                    }
+                  }),
+                ),
             ],
           ),
-          if (widget.megaForms.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 12),
-            _Label('Méga jouée en ligue méga (facultatif)'),
-            Wrap(
-              spacing: 6,
-              children: <Widget>[
-                for (final m in widget.megaForms)
-                  ChoiceChip(
-                    key: ValueKey<String>('save-mega-${m.nameFr}'),
-                    avatar: const Icon(Icons.bolt, size: 18),
-                    label: Text(m.nameFr),
-                    selected: _mega == m.nameFr,
-                    onSelected: (on) =>
-                        setState(() => _mega = on ? m.nameFr : null),
-                  ),
-              ],
-            ),
-          ],
           const SizedBox(height: 12),
           _Label('Taille (facultatif)'),
           Wrap(
@@ -293,7 +298,10 @@ class _SavePokemonSheetState extends State<SavePokemonSheet> {
                   lucky: _lucky,
                   shiny: _shiny,
                   costume: _costume,
-                  megaForm: _mega,
+                  megaForms: <String>[
+                    for (final m in widget.megaForms)
+                      if (_megas.contains(m.nameFr)) m.nameFr,
+                  ],
                 ),
               );
               Navigator.of(context).pop();

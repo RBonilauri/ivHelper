@@ -1437,6 +1437,15 @@ void main() {
           chargedMoves: <String>['BRAVE_BIRD'],
           megaOf: 'Dracaufeu',
         ),
+        Species(
+          dex: 6,
+          nameFr: 'Méga-Dracaufeu Y',
+          base: BaseStats(319, 212, 186),
+          types: <PokeType>[PokeType.fire, PokeType.flying],
+          fastMoves: <String>['INCINERATE'],
+          chargedMoves: <String>['BRAVE_BIRD'],
+          megaOf: 'Dracaufeu',
+        ),
       ]);
 
   testWidgets('méta : bouton Méga, classement Super méga', (tester) async {
@@ -1495,7 +1504,18 @@ void main() {
     await tester.pumpAndSettle();
     final chip = find.byKey(const ValueKey<String>('save-mega-Méga-Dracaufeu X'));
     await tester.ensureVisible(chip);
-    expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+    expect(tester.widget<FilterChip>(chip).selected, isTrue);
+    // Les deux formes méga se cochent ensemble, dans « Forme ».
+    final y = find.byKey(const ValueKey<String>('save-mega-Méga-Dracaufeu Y'));
+    expect(tester.widget<FilterChip>(y).selected, isFalse);
+    await tester.tap(y);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(y).selected, isTrue);
+    expect(tester.widget<FilterChip>(chip).selected, isTrue);
+    expect(
+      tester.getTopLeft(find.text('Forme (facultatif)')).dy,
+      lessThan(tester.getTopLeft(chip).dy),
+    );
     await tester.ensureVisible(find.text('Enregistrer dans la collection'));
     await tester.tap(find.text('Enregistrer dans la collection'));
     await tester.pumpAndSettle();
@@ -1507,9 +1527,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ma collection'));
     await tester.pumpAndSettle();
+    // Filtre « Méga uniquement ».
+    await tester.tap(find.byKey(const ValueKey<String>('filters-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('mega-only')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 Pokémon sur 1'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('filters-toggle')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Dracaufeu').first);
     await tester.pumpAndSettle();
-    expect(find.text('Méga : Méga-Dracaufeu X'), findsOneWidget);
+    expect(
+      find.text('Méga : Méga-Dracaufeu X, Méga-Dracaufeu Y'),
+      findsOneWidget,
+    );
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.pageBack();
