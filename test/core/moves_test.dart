@@ -70,6 +70,12 @@ void main() {
     // Riposte : 6 d'énergie en 2 tours, comme dans le jeu.
     expect(moves['COUNTER']!.energyGain, 6);
     expect(moves['COUNTER']!.turns, 2);
+    // Attaques « + » des super-méga : coût connu et bonus ×1,3.
+    final plus = moves['PSYBEAM_PLUS']!;
+    expect(plus.nameFr, 'Rafale Psy +');
+    expect(plus.energy, 45);
+    expect(plus.megaBonus, isTrue);
+    expect(moves['PSYBEAM']!.megaBonus, isFalse);
     expect(meteor.effects.single.attack, -2);
     expect(moves['IRON_HEAD']!.chargeBars, 2);
     expect(

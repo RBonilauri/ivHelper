@@ -24,4 +24,11 @@ void main() {
     expect(formatLevel(50), '50');
     expect(formatLevel(50.5), '50,5');
   });
+
+  test('dégâts : entier sans décimale, sinon une décimale arrondie', () {
+    expect(formatDamage(78), '78');
+    expect(formatDamage(93.6000000001), '93,6');
+    expect(formatDamage(3.5999999), '3,6');
+    expect(formatDamage(24), '24');
+  });
 }

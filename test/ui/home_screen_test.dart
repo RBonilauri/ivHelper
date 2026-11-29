@@ -691,6 +691,19 @@ void main() {
     );
     expect(find.text('20'), findsOneWidget);
     expect(find.text('130'), findsOneWidget);
+    // Dégâts de base pour Flambusard (Feu/Vol) : même type ×1,2.
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey<String>('move-damage-INCINERATE')))
+          .data,
+      '24',
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey<String>('move-damage-BRAVE_BIRD')))
+          .data,
+      '156',
+    );
     expect(find.textContaining('puissance'), findsNothing);
     // Barres d'énergie de la couleur du type et effet sur les stats.
     expect(
@@ -1450,6 +1463,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('meta-1')));
     await tester.pumpAndSettle();
     expect(find.text('Super méga · rang 1'), findsOneWidget);
+    // Fiche méta : dégâts de base avec les types de l'entrée (Feu/Vol).
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey<String>('move-damage-INCINERATE')))
+          .data,
+      '24',
+    );
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('meta-mega')));

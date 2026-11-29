@@ -304,6 +304,11 @@ class _Detail extends StatelessWidget {
                     eliteLegend,
                     key: ValueKey<String>('info-elite'),
                   ),
+                if (row.recordedMoves.isNotEmpty)
+                  const InfoButton(
+                    damageLegend,
+                    key: ValueKey<String>('info-damage'),
+                  ),
               ],
             ),
             const SizedBox(height: 6),
@@ -335,6 +340,7 @@ class _Detail extends StatelessWidget {
                       move: m,
                       label: moveLabel(m, row.species),
                       bold: metaIds.contains(m.id),
+                      types: row.species.types,
                     ),
                 ],
             ],

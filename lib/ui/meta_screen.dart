@@ -473,17 +473,30 @@ class MetaDetailScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 20),
-            Text('Attaques recommandées', style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                Text(
+                  'Attaques recommandées',
+                  style: theme.textTheme.titleSmall,
+                ),
+                const InfoButton(
+                  damageLegend,
+                  key: ValueKey<String>('info-damage'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
             _MoveGroup(
               label: 'Immédiate',
               moves: <MetaMove>[entry.fast],
               book: actions.moves,
+              types: entry.types,
             ),
             _MoveGroup(
               label: 'Chargée(s)',
               moves: entry.charged,
               book: actions.moves,
+              types: entry.types,
             ),
             if (<MetaMove>[entry.fast, ...entry.charged].any((m) => m.elite))
               ...<Widget>[const SizedBox(height: 10), Text(
@@ -537,11 +550,15 @@ class _MoveGroup extends StatelessWidget {
     required this.label,
     required this.moves,
     required this.book,
+    required this.types,
   });
 
   final String label;
   final List<MetaMove> moves;
   final MoveBook? book;
+
+  /// Types du Pokémon, pour les dégâts de base.
+  final List<PokeType> types;
 
   @override
   Widget build(BuildContext context) {
@@ -570,6 +587,7 @@ class _MoveGroup extends StatelessWidget {
                   power: m.power,
                 ),
             label: m.label,
+            types: types,
           ),
       ],
     );

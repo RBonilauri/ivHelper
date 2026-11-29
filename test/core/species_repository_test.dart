@@ -148,6 +148,11 @@ void main() {
       expect(repo.findByName('Méga-Léviator')?.megaOf, 'Léviator');
       expect(repo.findByName('Primo-Kyogre')?.megaOf, 'Kyogre');
       expect(repo.megasOf(repo.findByName('Dracaufeu')!), hasLength(2));
+      // Super-méga : l'attaque « + » fait partie de ses chargées.
+      expect(
+        repo.findByName('Méga-Sepiatroce')!.chargedMoves,
+        contains('PSYBEAM_PLUS'),
+      );
     });
   });
 }

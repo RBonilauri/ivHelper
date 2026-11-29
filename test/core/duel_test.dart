@@ -210,4 +210,80 @@ void main() {
     final master = metaFighter(entry(), League.master, repo, moves)!;
     expect(master.hp, computeHp(species.base, const Iv(15, 15, 15), 50));
   });
+
+  test('attaque « + » d\'un super-méga : dégâts ×1,3 (comme PvPoke)', () {
+    final plus = Move(
+      id: 'PSYBEAM_PLUS',
+      nameFr: 'Rafale Psy +',
+      type: PokeType.psychic,
+      isFast: false,
+      power: 60,
+      energy: 45,
+      megaBonus: true,
+    );
+    final plain = Move(
+      id: 'PSYBEAM',
+      nameFr: 'Rafale Psy',
+      type: PokeType.psychic,
+      isFast: false,
+      power: 60,
+      energy: 45,
+    );
+    Fighter f(List<PokeType> types) => Fighter(
+          types: types,
+          atk: 100,
+          def: 100,
+          hp: 150,
+          fast: _fast(PokeType.normal, 3, 3, 1),
+          charged: <Move>[plus],
+        );
+    final malamar = f(const <PokeType>[PokeType.dark, PokeType.psychic]);
+    final target = f(const <PokeType>[PokeType.normal]);
+    // ⌊60 × 1,2 × 1,3 × 0,5 × 1,3⌋ + 1 = 61 ; sans le bonus : 47 (calcul
+    // indépendant).
+    expect(pvpDamage(plus, malamar, target), 61);
+    expect(pvpDamage(plain, malamar, target), 47);
+  });
+
+  test('dégâts de base affichés : même type ×1,2, attaque « + » ×1,3', () {
+    const types = <PokeType>[PokeType.dark, PokeType.psychic];
+    final plus = Move(
+      id: 'PSYBEAM_PLUS',
+      nameFr: 'Rafale Psy +',
+      type: PokeType.psychic,
+      isFast: false,
+      power: 60,
+      energy: 45,
+      megaBonus: true,
+    );
+    expect(moveDamage(plus, types), closeTo(93.6, 0.01));
+    expect(
+      moveDamage(
+        Move(
+          id: 'FOUL_PLAY',
+          nameFr: 'Tricherie',
+          type: PokeType.dark,
+          isFast: false,
+          power: 65,
+          energy: 40,
+        ),
+        types,
+      ),
+      closeTo(78, 0.01),
+    );
+    expect(
+      moveDamage(
+        Move(
+          id: 'SUPER_POWER',
+          nameFr: 'Surpuissance',
+          type: PokeType.fighting,
+          isFast: false,
+          power: 85,
+          energy: 40,
+        ),
+        types,
+      ),
+      85,
+    );
+  });
 }

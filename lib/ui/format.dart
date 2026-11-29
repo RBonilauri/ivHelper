@@ -29,3 +29,11 @@ String formatLevel(double value) {
   if (value == value.roundToDouble()) return value.toInt().toString();
   return value.toStringAsFixed(1).replaceAll('.', ',');
 }
+
+/// Dégâts d'attaque : sans décimale s'ils sont entiers, sinon une décimale
+/// arrondie avec une virgule (« 78 », « 93,6 »).
+String formatDamage(double value) {
+  final rounded = (value * 10).round() / 10;
+  if (rounded == rounded.roundToDouble()) return rounded.toInt().toString();
+  return rounded.toStringAsFixed(1).replaceAll('.', ',');
+}

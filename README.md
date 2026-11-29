@@ -48,6 +48,7 @@ Il faut autoriser l'affichage par-dessus les autres applis et la capture d'écra
   - Tris : rang, Pokédex, nom, type, favoris, rang méta.
   - Fiche : attaques avec barres d'énergie et effets, favori, modifier, voir le rang, voir la fiche méta de sa ligue, supprimer (avec confirmation).
 - **Méta** : le top 300 PvPoke en Super, Hyper et Master (formes obscures comprises), et en **Super, Hyper et Master méga** (bouton « Méga » sous les ligues : méga-évolutions admises), mis à jour chaque jour.
+- **Attaques** (fiches de la collection et de la méta) : puissance puis **dégâts de base pour ce Pokémon** (« 65 → 78 » : ×1,2 si l'attaque est de son type, ×1,3 pour une attaque « + » d'un super-méga comme Rafale Psy +), comme les « damage » de PvPoke.
 - **Méga-évolutions** (version 1.2.0) : « Méga-Dracaufeu X », « Primo-Kyogre »… se cherchent sur l'accueil (rang, stats, types) et dans le team builder. À l'enregistrement d'un Pokémon qui a des méga, une case **« Méga jouée en ligue méga »** dit quelle forme tu joues ; la fiche l'affiche (« Méga : Méga-Dracaufeu X »). En ligue méga, ce Pokémon compte sous sa forme méga (badge « Dans ta collection », meilleure équipe avec les stats de la méga). Les méga ne sont jamais proposées là où le jeu ne les connaît pas (lecture d'écran de la pastille, chaînes de recherche : un Pokémon méga y est cherché sous son espèce de base).
   - Filtres : nom, types du Pokémon, types des attaques recommandées, « Possédés en <ligue> ».
   - Les Pokémon que tu as sont bordés de jaune avec ton meilleur rang.
