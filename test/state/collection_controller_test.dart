@@ -31,9 +31,17 @@ const _megaX = Species(
   megaOf: 'Dracaufeu',
 );
 
+const _megaY = Species(
+  dex: 6,
+  nameFr: 'Méga-Dracaufeu Y',
+  base: BaseStats(319, 212, 186),
+  types: <PokeType>[PokeType.fire, PokeType.flying],
+  megaOf: 'Dracaufeu',
+);
+
 CollectionController _controller(SettingsStore store) => CollectionController(
       repository: SpeciesRepository(
-        const <Species>[_flambusard, _dracaufeu, _megaX],
+        const <Species>[_flambusard, _dracaufeu, _megaX, _megaY],
       ),
       moves: MoveBook(const <Move>[
         Move(
@@ -218,7 +226,8 @@ void main() {
     expect(await store.readCollection(), contains('"rank":2246'));
   });
 
-  test('méga : enregistrée sous son espèce de base, avec la forme jouée', () {
+  test('méga : enregistrée sous son espèce de base, avec les formes jouées',
+      () {
     final c = _controller(MemorySettingsStore());
     final viaMega = c.add(
       _megaX,
@@ -227,34 +236,43 @@ void main() {
       const SaveOptions(league: League.master),
     );
     expect(viaMega.speciesName, 'Dracaufeu');
-    expect(viaMega.megaForm, 'Méga-Dracaufeu X');
+    expect(viaMega.megaForms, <String>['Méga-Dracaufeu X']);
     // Rang des IV de l'espèce de base.
     expect(viaMega.rank, 1);
-    final ticked = c.add(
+    final both = c.add(
       _dracaufeu,
       _max,
       50,
-      const SaveOptions(league: League.master, megaForm: 'Méga-Dracaufeu X'),
+      const SaveOptions(
+        league: League.master,
+        megaForms: <String>['Méga-Dracaufeu X', 'Méga-Dracaufeu Y'],
+      ),
     );
-    expect(ticked.megaForm, 'Méga-Dracaufeu X');
+    expect(both.megaForms, <String>['Méga-Dracaufeu X', 'Méga-Dracaufeu Y']);
     // Une forme qui n'est pas une méga de cette espèce est ignorée.
     final wrong = c.add(
       _flambusard,
       _max,
       50,
-      const SaveOptions(league: League.master, megaForm: 'Méga-Dracaufeu X'),
+      const SaveOptions(
+        league: League.master,
+        megaForms: <String>['Méga-Dracaufeu X'],
+      ),
     );
-    expect(wrong.megaForm, isNull);
-    // Modifier garde ou retire la forme.
-    c.update(ticked.id, const SaveOptions(league: League.ultra));
-    expect(c.entries.firstWhere((e) => e.id == ticked.id).megaForm, isNull);
+    expect(wrong.megaForms, isEmpty);
+    // Modifier garde ou retire les formes.
+    c.update(both.id, const SaveOptions(league: League.ultra));
+    expect(c.entries.firstWhere((e) => e.id == both.id).megaForms, isEmpty);
     c.update(
-      ticked.id,
-      const SaveOptions(league: League.ultra, megaForm: 'Méga-Dracaufeu X'),
+      both.id,
+      const SaveOptions(
+        league: League.ultra,
+        megaForms: <String>['Méga-Dracaufeu Y'],
+      ),
     );
     expect(
-      c.entries.firstWhere((e) => e.id == ticked.id).megaForm,
-      'Méga-Dracaufeu X',
+      c.entries.firstWhere((e) => e.id == both.id).megaForms,
+      <String>['Méga-Dracaufeu Y'],
     );
   });
 }

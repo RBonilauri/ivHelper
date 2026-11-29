@@ -90,7 +90,11 @@ class CollectionEntry {
     this.costume = false,
     this.favorite = false,
     this.megaForm,
+    this.megaForms = const <String>[],
   });
+
+  /// Squelette.
+  final List<String> megaForms;
 
   /// Méga-évolution jouée dans les ligues méga (« Méga-Dracaufeu X »), ou
   /// `null`.
@@ -358,7 +362,11 @@ class CollectionFilter {
     this.chargedTypes = const <PokeType>{},
     this.movesEither = false,
     this.query = '',
+    this.megaOnly = false,
   });
+
+  /// Squelette.
+  final bool megaOnly;
 
   /// Texte cherché dans le nom de l'espèce (accents et majuscules ignorés ;
   /// vide : tous). Hors du panneau des filtres : pas compté dans
@@ -429,6 +437,7 @@ class CollectionFilter {
     Set<PokeType>? chargedTypes,
     bool? movesEither,
     String? query,
+    bool? megaOnly,
   }) =>
       CollectionFilter(
         league: clearLeague ? null : (league ?? this.league),

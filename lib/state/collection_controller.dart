@@ -33,7 +33,11 @@ class SaveOptions {
     this.shiny = false,
     this.costume = false,
     this.megaForm,
+    this.megaForms = const <String>[],
   });
+
+  /// Squelette.
+  final List<String> megaForms;
 
   /// Méga-évolution jouée dans les ligues méga, ou `null`.
   final String? megaForm;

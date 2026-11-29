@@ -415,8 +415,19 @@ void main() {
       types: const <PokeType>[PokeType.fire, PokeType.dragon],
       megaOf: 'Dracaufeu',
     );
-    final repo = SpeciesRepository(<Species>[dracaufeu, megaX]);
-    CollectionRow row(String id, League league, {String? megaForm}) =>
+    final megaY = Species(
+      dex: 6,
+      nameFr: 'Méga-Dracaufeu Y',
+      base: const BaseStats(319, 212, 186),
+      types: const <PokeType>[PokeType.fire, PokeType.flying],
+      megaOf: 'Dracaufeu',
+    );
+    final repo = SpeciesRepository(<Species>[dracaufeu, megaX, megaY]);
+    CollectionRow row(
+      String id,
+      League league, {
+      List<String> megaForms = const <String>[],
+    }) =>
         CollectionRow(
           entry: CollectionEntry(
             id: id,
@@ -428,7 +439,7 @@ void main() {
             percent: 99,
             cp: 1490,
             level: 20,
-            megaForm: megaForm,
+            megaForms: megaForms,
           ),
           species: dracaufeu,
           recordedMoves: <Move>[fast, charged],
@@ -460,9 +471,9 @@ void main() {
     test('forme méga cochée : stats et méta de la méga', () {
       final list = teamCandidates(
         <CollectionRow>[
-          row('x', League.great, megaForm: 'Méga-Dracaufeu X'),
+          row('x', League.great, megaForms: const <String>['Méga-Dracaufeu X']),
           row('plain', League.great),
-          row('ultra', League.ultra, megaForm: 'Méga-Dracaufeu X'),
+          row('ultra', League.ultra, megaForms: const <String>['Méga-Dracaufeu X']),
         ],
         League.great,
         meta,
@@ -488,7 +499,7 @@ void main() {
     test('Master méga : la méga au niveau maximal ; ligue normale : pas de méga',
         () {
       final master = teamCandidates(
-        <CollectionRow>[row('x', League.master, megaForm: 'Méga-Dracaufeu X')],
+        <CollectionRow>[row('x', League.master, megaForms: const <String>['Méga-Dracaufeu X'])],
         League.master,
         meta,
         board: MetaLeague.megaMaster,
@@ -500,12 +511,51 @@ void main() {
         computeHp(const BaseStats(273, 213, 186), const Iv(0, 15, 15), 50),
       );
       final plain = teamCandidates(
-        <CollectionRow>[row('x', League.great, megaForm: 'Méga-Dracaufeu X')],
+        <CollectionRow>[row('x', League.great, megaForms: const <String>['Méga-Dracaufeu X'])],
         League.great,
         meta,
         repository: repo,
       );
       expect(plain.single.species, 'Dracaufeu');
+    });
+
+    test('deux formes méga : un candidat par forme, jamais ensemble', () {
+      final list = teamCandidates(
+        <CollectionRow>[
+          row(
+            'x',
+            League.master,
+            megaForms: const <String>['Méga-Dracaufeu X', 'Méga-Dracaufeu Y'],
+          ),
+        ],
+        League.master,
+        meta,
+        board: MetaLeague.megaMaster,
+        repository: repo,
+      );
+      expect(
+        <String>[for (final c in list) c.species],
+        <String>['Méga-Dracaufeu X', 'Méga-Dracaufeu Y'],
+      );
+      expect(<String>[for (final c in list) c.id], <String>['x', 'x']);
+      // Le même Pokémon ne peut pas être deux fois dans une équipe.
+      TeamCandidate other(String id, String species) => TeamCandidate(
+            id: id,
+            species: species,
+            shadow: false,
+            types: const <PokeType>[PokeType.normal],
+            moveTypes: const <PokeType>[PokeType.normal],
+            ivRank: 1,
+          );
+      final teams = bestTeams(
+        <TeamCandidate>[...list, other('a', 'Ronflex'), other('b', 'Grodoudou')],
+        <MetaEntry>[entry('Méga-Dracaufeu X', 1)],
+      );
+      for (final t in teams) {
+        final ids = <String>[for (final m in t.members) m.id];
+        expect(ids.toSet(), hasLength(3), reason: ids.join(','));
+      }
+      expect(teams, hasLength(2));
     });
   });
 }
