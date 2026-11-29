@@ -14,6 +14,10 @@ const double pvpDamageBonus = 1.2999999523162842;
 /// Bonus d'une attaque du même type que le Pokémon.
 const double _stab = 1.2;
 
+/// Bonus d'une attaque « + » lancée par un super-méga (PvPoke :
+/// `MEGA_BONUS[3]`). Seuls les super-méga connaissent ces attaques.
+const double _megaBonus = 1.2999999523162842;
+
 /// Attaque et défense d'un Pokémon obscur (valeurs du jeu).
 const double _shadowAtk = 1.2;
 const double _shadowDef = 0.83333331;
@@ -86,11 +90,14 @@ class Fighter {
 }
 
 /// Dégâts de [move] lancée par [attacker] sur [defender], comme le jeu :
-/// ⌊puissance × même type × attaque/défense × efficacité × 0,5 × bonus⌋ + 1.
+/// ⌊puissance × même type × « + » × attaque/défense × efficacité × 0,5 ×
+/// bonus⌋ + 1.
 int pvpDamage(Move move, Fighter attacker, Fighter defender) {
   final stab = attacker.types.contains(move.type) ? _stab : 1.0;
+  final mega = move.megaBonus ? _megaBonus : 1.0;
   return (move.power *
               stab *
+              mega *
               (attacker.atk / defender.def) *
               effectiveness(move.type, defender.types) *
               0.5 *
@@ -343,5 +350,11 @@ Fighter? metaFighter(
   );
 }
 
-/// Squelette.
-double moveDamage(Move move, List<PokeType> types) => 0;
+/// Dégâts de base de [move] pour un Pokémon de [types], comme les
+/// « damage » de PvPoke : puissance × 1,2 si l'attaque est de son type × 1,3
+/// pour une attaque « + ». Les dégâts réels dépendent ensuite de l'attaque,
+/// de la défense et des types de l'adversaire.
+double moveDamage(Move move, List<PokeType> types) =>
+    move.power *
+    (types.contains(move.type) ? _stab : 1.0) *
+    (move.megaBonus ? _megaBonus : 1.0);

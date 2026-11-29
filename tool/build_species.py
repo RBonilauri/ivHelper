@@ -196,6 +196,7 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
             parent = (by_id[parent].get("family") or {}).get("parent")
         return depth
 
+    mega_moves = {m["moveId"] for m in data["moves"] if m.get("isMegaMove")}
     known_names = {label for label, _ in choose_species(data["pokemon"], fr)}
     megas = [
         (label, p, base)
@@ -212,7 +213,11 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
         family_of = by_id[base_ids[base_name]] if base_name else p
         types = [t for t in p["types"] if t in TYPES_FR]
         fast = sorted(set(p.get("fastMoves", [])))
-        charged = sorted(set(p.get("chargedMoves", [])))
+        # Attaques « + » des super-méga (Rafale Psy +…) : liste à part chez
+        # PvPoke, qui contient aussi des attaques spéciales (Gulp Missile),
+        # écartées.
+        plus = [m for m in p.get("extraChargedMoves", []) if m in mega_moves]
+        charged = sorted(set(p.get("chargedMoves", []) + plus))
         elite = sorted(set(p.get("eliteMoves", [])))
         used.update(fast)
         used_fast.update(fast)
@@ -253,6 +258,9 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
         effects = move_effects(m)
         if effects:
             moves[m["moveId"]]["effects"] = effects
+        if m.get("isMegaMove"):
+            # Attaque « + » : ×1,3 quand un super-méga la lance (PvPoke).
+            moves[m["moveId"]]["megaBonus"] = True
     # Méga juste après les formes de leur numéro (ordre stable).
     result.sort(key=lambda s: (s["dex"], "mega" in s))
     for s in result:

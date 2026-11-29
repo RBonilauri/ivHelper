@@ -59,7 +59,8 @@ class Move {
     this.megaBonus = false,
   });
 
-  /// Squelette.
+  /// Attaque « + » d'un super-méga (Rafale Psy +…) : dégâts ×1,3 (règle de
+  /// PvPoke).
   final bool megaBonus;
 
   /// Énergie rapportée par une attaque immédiate (0 si inconnue ou
@@ -119,6 +120,7 @@ class MoveBook {
           energy: (raw['energy'] as num?)?.toInt() ?? 0,
           energyGain: (raw['energyGain'] as num?)?.toInt() ?? 0,
           turns: (raw['turns'] as num?)?.toInt() ?? 1,
+          megaBonus: raw['megaBonus'] == true,
           effects: <StatChange>[
             for (final e in (raw['effects'] as List<dynamic>?) ?? <dynamic>[])
               _statChange(e as Map<String, dynamic>),

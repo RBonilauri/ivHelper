@@ -1,19 +1,34 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/duel.dart';
 import '../core/moves.dart';
+import '../core/poke_type.dart';
+import 'format.dart';
 import 'move_label.dart';
 import 'type_badge.dart';
 
+/// Explication de « puissance → dégâts », dans une bulle « i ».
+const String damageLegend =
+    'À droite : puissance de l\'attaque → ses dégâts de base pour ce Pokémon '
+    '(×1,2 si elle est de son type, ×1,3 pour une attaque « + » d\'un '
+    'super-méga), comme les « damage » de PvPoke. Les dégâts réels dépendent '
+    'ensuite de l\'attaque, de la défense et des types de l\'adversaire.';
+
 /// Une attaque dans une fiche : type, nom, barres d'énergie (chargée),
-/// puissance et changements de stats.
+/// puissance, dégâts de base et changements de stats.
 class MoveLine extends StatelessWidget {
-  /// Crée la ligne de [move], affichée sous le nom [label].
+  /// Crée la ligne de [move], affichée sous le nom [label] ; avec [types]
+  /// (ceux du Pokémon), les dégâts de base suivent la puissance.
   const MoveLine({
     required this.move,
     required this.label,
     super.key,
     this.bold = false,
+    this.types,
   });
+
+  /// Types du Pokémon qui lance l'attaque, ou `null` pour la puissance seule.
+  final List<PokeType>? types;
 
   /// Attaque affichée.
   final Move move;
@@ -48,8 +63,8 @@ class MoveLine extends StatelessWidget {
                 ChargeBars(move: move),
                 const SizedBox(width: 12),
               ],
-              SizedBox(
-                width: 36,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 36),
                 child: Text(
                   '${move.power}',
                   textAlign: TextAlign.end,
@@ -58,6 +73,8 @@ class MoveLine extends StatelessWidget {
                   ),
                 ),
               ),
+              if (types case final t?)
+                ..._damage(theme, moveDamage(move, t)),
             ],
           ),
           for (final change in move.effects)
@@ -69,6 +86,29 @@ class MoveLine extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// « → 78 » quand les dégâts diffèrent de la puissance, sinon rien.
+  List<Widget> _damage(ThemeData theme, double damage) {
+    final text = formatDamage(damage);
+    if (text == '${move.power}') return const <Widget>[];
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Icon(
+          Icons.arrow_forward,
+          size: 14,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      Text(
+        text,
+        key: ValueKey<String>('move-damage-${move.id}'),
+        style: theme.textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ];
   }
 }
 

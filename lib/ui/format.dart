@@ -30,5 +30,10 @@ String formatLevel(double value) {
   return value.toStringAsFixed(1).replaceAll('.', ',');
 }
 
-/// Squelette.
-String formatDamage(double value) => '';
+/// Dégâts d'attaque : sans décimale s'ils sont entiers, sinon une décimale
+/// arrondie avec une virgule (« 78 », « 93,6 »).
+String formatDamage(double value) {
+  final rounded = (value * 10).round() / 10;
+  if (rounded == rounded.roundToDouble()) return rounded.toInt().toString();
+  return rounded.toStringAsFixed(1).replaceAll('.', ',');
+}
