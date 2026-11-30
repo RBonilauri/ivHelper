@@ -258,7 +258,7 @@ final Map<String, (Iv, double)> _bestIvCache = <String, (Iv, double)>{};
 /// Rang 1 d'IV de [base] sous [cpCap], niveau 50 au plus, comme
 /// `buildRankTable` (produit de stats, puis PC, puis IV), avec une recherche
 /// du niveau par dichotomie.
-(Iv, double) _bestIv(BaseStats base, int cpCap) {
+(Iv, double) bestIvUnderCap(BaseStats base, int cpCap) {
   final key = '${base.atk}/${base.def}/${base.sta}/$cpCap';
   final cached = _bestIvCache[key];
   if (cached != null) return cached;
@@ -338,7 +338,7 @@ Fighter? metaFighter(
       charged.length != entry.charged.length) {
     return null;
   }
-  final (iv, level) = _bestIv(species.base, league.cpCap);
+  final (iv, level) = bestIvUnderCap(species.base, league.cpCap);
   return Fighter.of(
     base: species.base,
     iv: iv,
