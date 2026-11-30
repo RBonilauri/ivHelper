@@ -106,7 +106,17 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'Zorglub');
     await tester.pumpAndSettle();
     expect(find.text('Espèce inconnue'), findsOneWidget);
-    expect(find.textContaining('Rang'), findsNothing);
+    // Seul l'onglet « Rang » de la barre du bas : aucun résultat affiché.
+    expect(
+      find.textContaining('Rang').evaluate().length,
+      find
+          .descendant(
+            of: find.byType(NavigationBar),
+            matching: find.textContaining('Rang'),
+          )
+          .evaluate()
+          .length,
+    );
   });
 
   testWidgets('baisser l\'IV d\'attaque change le rang', (tester) async {
@@ -717,10 +727,8 @@ void main() {
     await tester.pumpAndSettle();
     final overlay = tester.getTopLeft(find.text('Superposition')).dy;
     for (final other in <String>[
-      'Ma collection',
-      'Méta',
-      'Team builder',
       'Table des types',
+      'Chaînes de recherche',
     ]) {
       expect(overlay, greaterThan(tester.getTopLeft(find.text(other)).dy));
     }

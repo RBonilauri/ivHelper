@@ -447,7 +447,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _checkIvs(BuildContext context, MetaEntry entry) {
     final species = widget.repository.findByName(entry.species ?? '');
     if (species == null) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    _goTab(_rankTab);
     _controller.selectSpecies(species);
     _text.text = species.nameFr;
   }
