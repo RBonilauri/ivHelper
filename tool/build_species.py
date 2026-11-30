@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Génère assets/species.json et assets/moves.json à partir de sources communautaires.
 
-Usage : build_species.py GAMEMASTER SPECIES_NAMES MOVES MOVE_NAMES SORTIE_ESPECES SORTIE_ATTAQUES [GAME_MASTER_JEU]
+Usage : build_species.py GAMEMASTER SPECIES_NAMES MOVES MOVE_NAMES SORTIE_ESPECES SORTIE_ATTAQUES [GAME_MASTER_JEU [ICONES]]
 
 - GAMEMASTER : src/data/gamemaster.json du dépôt pvpoke (licence MIT) :
   stats de base, types, attaques immédiates et chargées.
@@ -12,12 +12,18 @@ Usage : build_species.py GAMEMASTER SPECIES_NAMES MOVES MOVE_NAMES SORTIE_ESPECE
   conditions (champ « evolutions »), énergie des méga (« megaEnergy »), coût
   de la deuxième attaque chargée et distance de copain. Sans lui, la ligne
   évolutive vient de PvPoke, sans coûts.
+- ICONES (facultatif, avec GAME_MASTER_JEU) : liste des fichiers de
+  « Images/Pokemon - 256x256/Addressable Assets » du dépôt PokeMiners
+  pogo_assets (un nom par ligne). Donne le champ « sprite » (pm52.fALOLA :
+  icône du jeu, « .s » pour le shiny) et « spriteShiny » à faux s'il n'y a
+  pas d'icône shiny.
 Écarte les variantes obscures et les costumes. Les méga-évolutions et
 primo-résurgences sortes (« Méga-Dracaufeu X », « Primo-Kyogre ») ont le champ
 « mega » : le nom de leur espèce de base.
 """
 import csv
 import json
+import re
 import sys
 
 REGIONAL = {
@@ -336,6 +342,8 @@ def game_data(path, known_ids, label_of, move_names):
     Renvoie ({id PvPoke source: {id PvPoke cible: branche}}, {id méga PvPoke:
     (énergie, énergie ensuite, attaque requise)}, {id PvPoke: {réglages}})."""
     settings, by_id = game_settings(path)
+    # Forme du jeu de chaque espèce PvPoke (ALOLA, NORMAL…), pour les icônes.
+    tokens = {}
     # Toute espèce connue du jeu a une entrée, même sans évolution : celles
     # que PvPoke lui prête sans que le jeu les permette sont écartées.
     branches = {}
@@ -345,6 +353,12 @@ def game_data(path, known_ids, label_of, move_names):
         source = pvpoke_id(st["pokemonId"], st.get("form"), known_ids)
         if source is None:
             continue
+        form = st.get("form") or ""
+        token = form[len(st["pokemonId"]) + 1:] if form.startswith(st["pokemonId"] + "_") else ""
+        exact = (st["pokemonId"].lower() if token in ("", "NORMAL")
+                 else f'{st["pokemonId"].lower()}_{GAME_FORMS.get(token, token.lower())}')
+        if exact == source and source not in tokens:
+            tokens[source] = token
         third = st.get("thirdMove") or {}
         extra = {}
         if third.get("stardustToUnlock"):
@@ -374,11 +388,51 @@ def game_data(path, known_ids, label_of, move_names):
             if target is None or target == source:
                 continue
             branches.setdefault(source, {}).setdefault(target, b)
-    return branches, megas, extras
+    return branches, megas, extras, tokens
+
+
+def sprite_of(sid, dex, token, base_sid, icons):
+    """Nom de l'icône du jeu (« pm52.fALOLA ») et présence du shiny, ou
+    (None, False).
+
+    Ordre : forme du jeu, forme tirée de l'identifiant PvPoke, puis icône de
+    l'espèce, forme NORMAL ou première forme (Floette bleue…). Une méga ou
+    une forme régionale n'accepte que sa propre icône."""
+    regions = {v: k for k, v in GAME_FORMS.items()}
+    candidates = []
+    strict = False
+    if base_sid and sid.startswith(base_sid + "_"):
+        candidates.append(f"pm{dex}.f{sid[len(base_sid) + 1:].upper()}")
+        strict = True
+    else:
+        parts = sid.split("_")
+        region = next((regions[p] for p in parts[1:] if p in regions), None)
+        if token and token != "NORMAL":
+            candidates.append(f"pm{dex}.f{token}")
+        if region:
+            strict = True
+            rest = [p for p in parts[1:] if p not in regions]
+            if rest:
+                candidates.append(f"pm{dex}.f{region}_{'_'.join(rest).upper()}")
+            candidates.append(f"pm{dex}.f{region}")
+        elif len(parts) > 1:
+            suffix = "_".join(parts[1:]).upper()
+            candidates += [f"pm{dex}.f{suffix}", f"pm{dex}.f{parts[0].upper()}_{suffix}"]
+    if not strict:
+        candidates += [f"pm{dex}", f"pm{dex}.fNORMAL"]
+        forms = sorted(
+            n[: -len(".icon.png")] for n in icons
+            if re.fullmatch(rf"pm{dex}\.f[A-Z0-9_]+\.icon\.png", n)
+        )
+        candidates += forms[:1]
+    for name in candidates:
+        if f"{name}.icon.png" in icons:
+            return name, f"{name}.s.icon.png" in icons
+    return None, False
 
 
 def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_moves,
-         game_master=None):
+         game_master=None, icons_list=None):
     fr = french_species(species_csv)
     fr_moves = french_moves(moves_csv, move_names_csv)
     data = json.load(open(gamemaster, encoding="utf-8"))
@@ -412,11 +466,16 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
         m["moveId"]: move_name(m["moveId"], m["name"], fr_moves) for m in data["moves"]
     }
     if game_master:
-        branches, mega_energy, extras = game_data(
+        branches, mega_energy, extras, tokens = game_data(
             game_master, set(label_of), label_of, move_names)
         _, game_by_id = game_settings(game_master)
     else:
-        branches, mega_energy, extras, game_by_id = {}, {}, {}, {}
+        branches, mega_energy, extras, game_by_id, tokens = {}, {}, {}, {}, {}
+    icons = set()
+    if icons_list:
+        icons = {line.strip() for line in open(icons_list, encoding="utf-8") if line.strip()}
+    # Méga → identifiant PvPoke de son espèce de base (forme de l'icône).
+    mega_base_sid = {p["speciesId"]: base_ids[base] for _, p, base in megas}
 
     def evolutions(p):
         """Évolutions de p : ordre de PvPoke (ligne de la même forme
@@ -485,6 +544,14 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
             if evos:
                 entry["evolutions"] = evos
             entry.update(extras.get(p["speciesId"], {}))
+        if icons:
+            sprite, shiny = sprite_of(
+                p["speciesId"], p["dex"], tokens.get(p["speciesId"], ""),
+                mega_base_sid.get(p["speciesId"]), icons)
+            if sprite:
+                entry["sprite"] = sprite
+                if not shiny:
+                    entry["spriteShiny"] = False
         result.append(entry)
     moves = {}
     for m in data["moves"]:
@@ -527,4 +594,4 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:8])
+    main(*sys.argv[1:9])

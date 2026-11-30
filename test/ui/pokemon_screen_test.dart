@@ -64,6 +64,7 @@ final SpeciesRepository _repo = SpeciesRepository.fromJson(
           },
         ],
         extra: <String, Object?>{
+          'sprite': 'pm52.fALOLA',
           'thirdMoveDust': 50000,
           'thirdMoveCandy': 50,
           'buddyDistance': 3.0,
@@ -207,10 +208,31 @@ void main() {
     await _pump(tester, "Miaouss d'Alola", collection, meta);
     expect(find.text("Miaouss d'Alola"), findsWidgets);
     expect(_in('pokemon-header', find.text('N° 52')), findsOneWidget);
+    for (final stat in <String>['atk', 'def', 'sta']) {
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey<String>('stat-$stat')),
+          matching: find.text('100'),
+        ),
+        findsOneWidget,
+      );
+    }
+    // PC max avec 15/15/15 (port Python : 825 au niveau 40, 933 au 50).
     expect(
-      _in('pokemon-header', find.text('Atq 100 · Déf 100 · PV 100')),
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('max-cp-40')),
+        matching: find.text('825'),
+      ),
       findsOneWidget,
     );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('max-cp-50')),
+        matching: find.text('933'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('info-max-cp')), findsOneWidget);
     expect(
       _in(
         'pokemon-header',
@@ -221,6 +243,34 @@ void main() {
     expect(
       _in('pokemon-header', find.text('Copain : 3 km par bonbon')),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('icône du jeu, normale puis shiny', (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, "Miaouss d'Alola", collection, meta);
+    String url() => (tester
+            .widget<Image>(find.byKey(const ValueKey<String>('pokemon-sprite')))
+            .image as NetworkImage)
+        .url;
+    expect(url(), endsWith('/pm52.fALOLA.icon.png'));
+    await tester.tap(find.byKey(const ValueKey<String>('sprite-shiny')));
+    await tester.pumpAndSettle();
+    expect(url(), endsWith('/pm52.fALOLA.s.icon.png'));
+    await tester.tap(find.byKey(const ValueKey<String>('sprite-shiny')));
+    await tester.pumpAndSettle();
+    expect(url(), endsWith('/pm52.fALOLA.icon.png'));
+  });
+
+  testWidgets('sans icône : pas d\'image, pas de bouton shiny', (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, 'Tortank', collection, meta);
+    expect(find.byKey(const ValueKey<String>('pokemon-sprite')), findsNothing);
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const ValueKey<String>('sprite-shiny')))
+          .onPressed,
+      isNull,
     );
   });
 

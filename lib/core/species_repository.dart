@@ -28,7 +28,16 @@ class Species {
     this.thirdMoveDust,
     this.thirdMoveCandy,
     this.buddyDistance,
+    this.sprite,
+    this.spriteShiny = true,
   });
+
+  /// Icône du jeu (« pm52.fALOLA », dépôt PokeMiners pogo_assets), ou
+  /// `null`.
+  final String? sprite;
+
+  /// Faux si le jeu n'a pas d'icône shiny pour cette espèce.
+  final bool spriteShiny;
 
   /// Évolutions possibles dans le jeu, avec leur coût.
   final List<Evolution> evolutions;

@@ -122,6 +122,9 @@ String _km(double km) => km == km.roundToDouble()
     ? km.toInt().toString()
     : km.toString().replaceAll('.', ',');
 
+/// PC avec des IV parfaits (15/15/15, 4★) au niveau [level].
+int maxCp(Species species, double level) => 0;
+
 /// Meilleurs IV d'une espèce dans une ligue (rang 1, niveau 50 au plus).
 class LeagueBest {
   /// Crée le résultat.

@@ -36,20 +36,29 @@ jobs:
           curl -sSfL -o game_master.json \
             https://raw.githubusercontent.com/PokeMiners/game_masters/master/latest/latest.json \
             || rm -f game_master.json
+          # Icônes du jeu (PokeMiners pogo_assets) : seulement la liste des
+          # noms, sans télécharger les images (clone sans fichiers).
+          if git clone -q --depth 1 --filter=blob:none --no-checkout \
+              https://github.com/PokeMiners/pogo_assets.git pogo_assets; then
+            git -C pogo_assets ls-tree --name-only HEAD \
+              "Images/Pokemon - 256x256/Addressable Assets/" \
+              | sed 's#.*/##' > icons.txt
+          fi
       - name: Générer la méta
         run: python3 tool/build_meta.py /tmp/src assets/meta.json
       - name: Générer les espèces et les attaques
         run: |
-          # Sans le game master du jeu, on ne republie pas des espèces
-          # privées des coûts d'évolution : elles restent celles de la veille.
-          if [ ! -s /tmp/src/game_master.json ]; then
-            echo "::warning::Game master du jeu indisponible : espèces inchangées"
+          # Sans le game master ou les icônes du jeu, on ne republie pas des
+          # espèces privées des coûts d'évolution ou des icônes : elles
+          # restent celles de la veille.
+          if [ ! -s /tmp/src/game_master.json ] || [ ! -s /tmp/src/icons.txt ]; then
+            echo "::warning::Game master ou icônes du jeu indisponibles : espèces inchangées"
             exit 0
           fi
           python3 tool/build_species.py /tmp/src/gamemaster.json \
             /tmp/src/pokemon_species_names.csv /tmp/src/moves.csv \
             /tmp/src/move_names.csv assets/species.json assets/moves.json \
-            /tmp/src/game_master.json
+            /tmp/src/game_master.json /tmp/src/icons.txt
           if ! git diff --quiet assets/species.json assets/moves.json; then
             printf '{"updated":"%s"}\n' "$(date +%F)" > assets/game_data_version.json
           fi
