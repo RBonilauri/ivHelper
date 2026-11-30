@@ -528,6 +528,11 @@ class MetaDetailScreen extends StatelessWidget {
                   damageLegend,
                   key: ValueKey<String>('info-damage'),
                 ),
+                if ((actions.moves?[entry.fast.id]?.energyGain ?? 0) > 0)
+                  const InfoButton(
+                    energyCountLegend,
+                    key: ValueKey<String>('info-energy-count'),
+                  ),
               ],
             ),
             const SizedBox(height: 4),
@@ -542,6 +547,7 @@ class MetaDetailScreen extends StatelessWidget {
               moves: entry.charged,
               book: actions.moves,
               types: entry.types,
+              fast: actions.moves?[entry.fast.id],
             ),
             if (<MetaMove>[entry.fast, ...entry.charged].any((m) => m.elite))
               ...<Widget>[const SizedBox(height: 10), Text(
@@ -596,11 +602,15 @@ class _MoveGroup extends StatelessWidget {
     required this.moves,
     required this.book,
     required this.types,
+    this.fast,
   });
 
   final String label;
   final List<MetaMove> moves;
   final MoveBook? book;
+
+  /// Immédiate de la méta, pour les compteurs d'énergie des chargées.
+  final Move? fast;
 
   /// Types du Pokémon, pour les dégâts de base.
   final List<PokeType> types;
@@ -633,6 +643,7 @@ class _MoveGroup extends StatelessWidget {
                 ),
             label: m.label,
             types: types,
+            fast: fast,
           ),
       ],
     );

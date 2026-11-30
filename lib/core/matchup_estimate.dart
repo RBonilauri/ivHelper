@@ -40,17 +40,7 @@ List<Move> defaultMoveset(
   ];
   if (fromMeta.isNotEmpty) return fromMeta;
   double stab(Move m) => species.types.contains(m.type) ? 1.2 : 1;
-  Move? fast;
-  var fastScore = double.negativeInfinity;
-  for (final id in species.fastMoves) {
-    final m = moves[id];
-    if (m == null || m.turns <= 0) continue;
-    final score = (m.power * stab(m) + m.energyGain) / m.turns;
-    if (score > fastScore) {
-      fast = m;
-      fastScore = score;
-    }
-  }
+  final fast = bestFastMove(species, moves);
   final charged = <Move>[
     for (final id in species.chargedMoves)
       if (moves[id] case final m? when m.energy > 0) m,
@@ -62,6 +52,25 @@ List<Move> defaultMoveset(
     if (fast != null) fast,
     ...charged.take(2),
   ];
+}
+
+/// Immédiate de [species] qui rapporte le plus par tour : dégâts avec le
+/// bonus de même type plus énergie, divisés par la durée ; `null` sans
+/// immédiate connue.
+Move? bestFastMove(Species species, MoveBook moves) {
+  double stab(Move m) => species.types.contains(m.type) ? 1.2 : 1;
+  Move? fast;
+  var fastScore = double.negativeInfinity;
+  for (final id in species.fastMoves) {
+    final m = moves[id];
+    if (m == null || m.turns <= 0) continue;
+    final score = (m.power * stab(m) + m.energyGain) / m.turns;
+    if (score > fastScore) {
+      fast = m;
+      fastScore = score;
+    }
+  }
+  return fast;
 }
 
 /// Matchs estimés de [species] contre les [top] premiers de [board] :

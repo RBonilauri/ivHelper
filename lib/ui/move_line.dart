@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/duel.dart';
+import '../core/energy_count.dart';
 import '../core/moves.dart';
 import '../core/poke_type.dart';
 import 'format.dart';
@@ -90,6 +91,27 @@ class MoveLine extends StatelessWidget {
                 ..._damage(theme, moveDamage(move, t)),
             ],
           ),
+          if (_counts() case final counts?)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 36, top: 2),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.bolt,
+                    size: 14,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 2),
+                  Text(
+                    counts,
+                    key: ValueKey<String>('energy-count-${move.id}'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           for (final change in move.effects)
             for (final text in effectLabels(change))
               Padding(
@@ -99,6 +121,14 @@ class MoveLine extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Compteurs d'énergie de [fast] vers cette chargée, ou `null`.
+  String? _counts() {
+    final f = fast;
+    if (f == null) return null;
+    final counts = energyCounts(f, move);
+    return counts.isEmpty ? null : formatEnergyCounts(counts);
   }
 
   /// « → 78 » quand les dégâts diffèrent de la puissance, sinon rien.
