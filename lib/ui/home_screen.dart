@@ -624,7 +624,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _openTypes(BuildContext context) => unawaited(
         Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const TypeChartScreen()),
+          MaterialPageRoute<void>(
+            builder: (_) => TypeChartScreen(
+              meta: _meta,
+              repository: widget.repository,
+              onOpen: _openPokemon,
+            ),
+          ),
         ),
       );
 

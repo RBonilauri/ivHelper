@@ -1,8 +1,16 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../core/meta.dart';
 import '../core/poke_type.dart';
+import '../core/species_repository.dart';
+import '../core/type_leaders.dart';
+import '../state/meta_controller.dart';
 import 'collection_widgets.dart';
+import 'format.dart';
 import 'info_button.dart';
+import 'pokemon_sprite.dart';
 import 'type_badge.dart';
 
 const Color _good = Color(0xFF2EAD74);
@@ -25,7 +33,22 @@ String _factorLabel(double factor) {
 /// double type) dans une grille compacte, et seule son analyse s'affiche.
 class TypeChartScreen extends StatefulWidget {
   /// Crée la page de la table des types.
-  const TypeChartScreen({super.key});
+  const TypeChartScreen({
+    super.key,
+    this.meta,
+    this.repository,
+    this.onOpen,
+  });
+
+  /// Méta PvPoke, pour les meilleurs Pokémon du type (rubrique absente si
+  /// `null`).
+  final MetaController? meta;
+
+  /// Toutes les espèces (types des Pokémon classés).
+  final SpeciesRepository? repository;
+
+  /// Ouvre la fiche Pokémon d'une espèce, ou `null`.
+  final void Function(BuildContext context, Species species)? onOpen;
 
   @override
   State<TypeChartScreen> createState() => _TypeChartScreenState();
@@ -71,6 +94,16 @@ class _TypeChartScreenState extends State<TypeChartScreen> {
           children: <Widget>[
             _TypeGrid(picked: _picked, onTap: _toggle),
             if (_picked.isNotEmpty) ...<Widget>[
+              if (widget.meta case final meta?)
+                if (widget.repository case final repository?) ...<Widget>[
+                  const SizedBox(height: 12),
+                  _LeadersCard(
+                    types: _picked,
+                    meta: meta,
+                    repository: repository,
+                    onOpen: widget.onOpen,
+                  ),
+                ],
               const SizedBox(height: 12),
               DefenseCard(types: _picked),
               for (final t in _picked) ...<Widget>[
@@ -356,6 +389,162 @@ class _FactorRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Les 5 Pokémon les mieux classés en PvP du type ou du double type choisi,
+/// ligue au choix.
+class _LeadersCard extends StatefulWidget {
+  const _LeadersCard({
+    required this.types,
+    required this.meta,
+    required this.repository,
+    required this.onOpen,
+  });
+
+  final List<PokeType> types;
+  final MetaController meta;
+  final SpeciesRepository repository;
+  final void Function(BuildContext context, Species species)? onOpen;
+
+  @override
+  State<_LeadersCard> createState() => _LeadersCardState();
+}
+
+class _LeadersCardState extends State<_LeadersCard> {
+  MetaLeague _board = MetaLeague.great;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(widget.meta.ensureLoaded());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final label = widget.types.map((t) => t.nameFr).join(' / ');
+    return Card(
+      key: const ValueKey<String>('type-leaders'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: ListenableBuilder(
+          listenable: widget.meta,
+          builder: (context, _) {
+            final data = widget.meta.data;
+            final leaders = data == null
+                ? const <TypeLeader>[]
+                : typeLeaders(data, widget.repository, widget.types, _board);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    const Icon(Icons.emoji_events, size: 20),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Meilleurs $label en PvP',
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const InfoButton(
+                      'Les 5 Pokémon les mieux classés par PvPoke dans la '
+                      'ligue choisie : pour un type, tous ceux qui l\'ont ; '
+                      'pour deux types, ceux qui ont exactement ces deux types, '
+                      'dans n\'importe quel ordre. Une espèce n\'apparaît qu\'une '
+                      'fois, sous sa forme la mieux classée (normale ou '
+                      'obscure).',
+                      key: ValueKey<String>('info-type-leaders'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: <Widget>[
+                    for (final b in MetaLeague.bases)
+                      ChoiceChip(
+                        key: ValueKey<String>('leaders-league-${b.key}'),
+                        visualDensity: VisualDensity.compact,
+                        label: Text(b.label),
+                        selected: b == _board,
+                        onSelected: (_) => setState(() => _board = b),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                if (data == null)
+                  Text('Méta en chargement…', style: theme.textTheme.bodySmall)
+                else if (leaders.isEmpty)
+                  Text(
+                    'Aucun Pokémon $label classé en ${_board.label}.',
+                    style: theme.textTheme.bodySmall,
+                  )
+                else
+                  for (final (i, leader) in leaders.indexed)
+                    _LeaderRow(
+                      key: ValueKey<String>('leader-$i'),
+                      leader: leader,
+                      onTap: switch (widget.onOpen) {
+                        final open? => () => open(context, leader.species),
+                        null => null,
+                      },
+                    ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _LeaderRow extends StatelessWidget {
+  const _LeaderRow({super.key, required this.leader, required this.onTap});
+
+  final TypeLeader leader;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: <Widget>[
+            SizedBox(
+              width: 52,
+              child: Text(
+                'n° ${formatGrouped(leader.rank)}',
+                style: theme.textTheme.labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+            PokemonSprite(leader.species, size: 40),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                leader.name,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+            for (final t in leader.species.types)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 4),
+                child: TypeBadge(t, size: 20),
+              ),
+            if (onTap != null) const Icon(Icons.chevron_right, size: 20),
+          ],
+        ),
       ),
     );
   }
