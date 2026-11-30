@@ -82,6 +82,16 @@ final SpeciesRepository _repo = SpeciesRepository.fromJson(
       charged: <String>['FLAMETHROWER', 'BRAVE_BIRD'],
     ),
     _s(9, 'Tortank', <String>['water']),
+    _s(
+      76,
+      'Grolem',
+      <String>['rock'],
+      atk: 211,
+      def: 198,
+      sta: 190,
+      fast: <String>['ROCK_THROW'],
+      charged: <String>['STONE_EDGE'],
+    ),
   ]),
 );
 
@@ -120,7 +130,46 @@ final MoveBook _moves = MoveBook(const <Move>[
     power: 130,
     energy: 55,
   ),
+  Move(
+    id: 'ROCK_THROW',
+    nameFr: 'Jet-Pierres',
+    type: PokeType.rock,
+    isFast: true,
+    power: 8,
+    energyGain: 5,
+    turns: 2,
+  ),
+  Move(
+    id: 'STONE_EDGE',
+    nameFr: 'Lame de Roc',
+    type: PokeType.rock,
+    isFast: false,
+    power: 100,
+    energy: 55,
+  ),
 ]);
+
+Map<String, Object?> _other(
+  int rank,
+  String name,
+  String type,
+  String fast,
+  String charged,
+) =>
+    <String, Object?>{
+      'rank': rank,
+      'name': name,
+      'species': name,
+      'shadow': false,
+      'types': <String>[type],
+      'score': 90.0,
+      'fast': <String, String>{'id': fast, 'name': fast, 'type': type},
+      'charged': <Object?>[
+        <String, String>{'id': charged, 'name': charged, 'type': type},
+      ],
+      'bestMatchups': <String>[],
+      'worstMatchups': <String>[],
+    };
 
 Map<String, Object?> _entry(
   int rank,
@@ -152,7 +201,11 @@ final String _metaJson = jsonEncode(<String, Object?>{
       _entry(7, 'INCINERATE', 'BRAVE_BIRD', shadow: true),
     ],
     'ultra': <Object?>[_entry(12, 'EMBER', 'FLAMETHROWER')],
-    'master': <Object?>[],
+    // Flambusard n'y est pas classé : matchs estimés.
+    'master': <Object?>[
+      _other(1, 'Grolem', 'rock', 'ROCK_THROW', 'STONE_EDGE'),
+      _other(2, 'Tortank', 'water', 'EMBER', 'FLAMETHROWER'),
+    ],
   },
 });
 
@@ -405,13 +458,34 @@ void main() {
     );
     expect(find.byKey(const ValueKey<String>('match-Ronflex')), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('match-Altaria')), findsOneWidget);
-    // En Master, pas classé.
+    // En Master, pas classé : matchs estimés par le duel contre le top 50
+    // (Grolem, Roche ×2,56 sur Feu/Vol, le bat ; il bat Tortank).
     await tester.tap(find.byKey(const ValueKey<String>('moves-league-master')));
     await tester.pumpAndSettle();
     expect(
       _in(
         'pokemon-matchups',
-        find.text('Pas classé dans la méta Master.'),
+        find.textContaining('Pas classé en Master : matchs estimés'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('match-Grolem')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('match-owned-Tortank')),
+      findsOneWidget,
+    );
+    final loses = find.byKey(const ValueKey<String>('matchups-loses'));
+    expect(
+      find.descendant(
+        of: loses,
+        matching: find.byKey(const ValueKey<String>('match-Grolem')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('matchups-beats')),
+        matching: find.byKey(const ValueKey<String>('match-owned-Tortank')),
       ),
       findsOneWidget,
     );
