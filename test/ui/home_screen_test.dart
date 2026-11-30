@@ -1614,6 +1614,10 @@ void main() {
       lessThan(tester.getTopLeft(find.byKey(retro)).dx),
     );
     expect(rules('En cours'), findsOneWidget);
+    // Règles repliées sous le titre : un appui les montre.
+    expect(rules('Types exclus : Feu'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey<String>('cup-rules-toggle')));
+    await tester.pumpAndSettle();
     expect(rules('Types exclus : Feu'), findsOneWidget);
     expect(tile(1, 'Altaria'), findsOneWidget);
 
@@ -1623,10 +1627,19 @@ void main() {
     expect(rules('En cours'), findsNothing);
     expect(tile(1, 'Flambusard'), findsOneWidget);
     expect(tile(2, 'Tortank'), findsOneWidget);
+    // Fiche sur un écran étroit : le titre passe à la ligne, sans déborder.
+    tester.view.physicalSize = const Size(360, 2200);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('meta-1')));
     await tester.pumpAndSettle();
     expect(find.text('Coupe Rétro (Super) · rang 1'), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey<String>('meta-detail-board'))).right,
+      lessThanOrEqualTo(360),
+    );
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(800, 2200);
     await tester.pumpAndSettle();
 
     // Retour aux ligues.
@@ -1635,6 +1648,17 @@ void main() {
     expect(find.byKey(retro), findsNothing);
     expect(tile(1, 'Flambusard'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('cup-rules')), findsNothing);
+    // Ligues, Méga et Coupes restent au-dessus de la liste, hors défilement.
+    for (final key in <String>['meta-cups', 'meta-mega']) {
+      expect(
+        find.ancestor(
+          of: find.byKey(ValueKey<String>(key)),
+          matching: find.byType(Scrollable),
+        ),
+        findsNothing,
+        reason: key,
+      );
+    }
   });
 
   testWidgets('méta : sans coupe classée, un message', (tester) async {
