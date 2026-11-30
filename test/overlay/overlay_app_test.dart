@@ -155,6 +155,19 @@ void main() {
     return window;
   }
 
+  testWidgets('« Fiche … dans l\'appli » repasse en pastille et ouvre l\'appli',
+      (tester) async {
+    final window = await openPanel(tester);
+    final button = find.byKey(const ValueKey<String>('overlay-open-pokemon'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Fiche Nosferapti dans l\'appli'), findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(window.calls.last, 'open:Nosferapti');
+    expect(find.byKey(const ValueKey<String>('overlay-bubble')), findsOneWidget);
+  });
+
   testWidgets('arrêter depuis le panneau remet la pastille pour la relance',
       (tester) async {
     final window = await openPanel(tester);

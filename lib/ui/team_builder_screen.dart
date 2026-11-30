@@ -16,6 +16,7 @@ import '../state/team_controller.dart';
 import 'collection_widgets.dart';
 import 'format.dart';
 import 'move_label.dart';
+import 'pokemon_screen.dart';
 import 'best_team_sheet.dart';
 import 'search_field.dart';
 import 'type_badge.dart';
@@ -47,7 +48,11 @@ class TeamBuilderScreen extends StatelessWidget {
     required this.team,
     required this.collection,
     this.meta,
+    this.openPokemon,
   });
+
+  /// Ouvre la fiche Pokémon d'une espèce, ou `null` (boutons absents).
+  final OpenPokemon? openPokemon;
 
   /// État de l'équipe.
   final TeamController team;
@@ -90,10 +95,20 @@ class TeamBuilderScreen extends StatelessWidget {
                 const SizedBox(height: 12),
               ],
               for (var i = 0; i < TeamController.size; i++) ...<Widget>[
-                _SlotCard(team: team, collection: collection, index: i),
+                _SlotCard(
+                  team: team,
+                  collection: collection,
+                  index: i,
+                  openPokemon: openPokemon,
+                ),
                 const SizedBox(height: 12),
               ],
-              _SummaryCard(team: team, collection: collection, meta: meta),
+              _SummaryCard(
+                team: team,
+                collection: collection,
+                meta: meta,
+                openPokemon: openPokemon,
+              ),
             ],
           ),
         ),
@@ -143,11 +158,15 @@ class _SlotCard extends StatelessWidget {
     required this.team,
     required this.collection,
     required this.index,
+    this.openPokemon,
   });
 
   final TeamController team;
   final CollectionController collection;
   final int index;
+
+  /// Ouvre la fiche Pokémon, ou `null` (bouton absent).
+  final OpenPokemon? openPokemon;
 
   @override
   Widget build(BuildContext context) {
@@ -173,6 +192,13 @@ class _SlotCard extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsetsDirectional.only(start: 4),
                       child: TypeBadge(t, size: 28),
+                    ),
+                  if (openPokemon case final open?)
+                    IconButton(
+                      key: ValueKey<String>('slot-pokemon-$index'),
+                      tooltip: 'Fiche Pokémon',
+                      icon: const Icon(Icons.menu_book_outlined),
+                      onPressed: () => open(context, species),
                     ),
                   IconButton(
                     tooltip: 'Retirer le Pokémon ${index + 1}',
@@ -437,6 +463,7 @@ class _SummaryCard extends StatelessWidget {
     required this.team,
     required this.collection,
     required this.meta,
+    this.openPokemon,
   });
 
   final TeamController team;
@@ -444,6 +471,9 @@ class _SummaryCard extends StatelessWidget {
 
   /// Méta PvPoke, pour les pires adversaires (rubrique absente si `null`).
   final MetaController? meta;
+
+  /// Ouvre la fiche Pokémon d'un adversaire, ou `null`.
+  final OpenPokemon? openPokemon;
 
   @override
   Widget build(BuildContext context) {
@@ -551,6 +581,7 @@ class _SummaryCard extends StatelessWidget {
                 team: team,
                 collection: collection,
                 meta: meta,
+                openPokemon: openPokemon,
               ),
           ],
         ),
@@ -802,11 +833,13 @@ class _ThreatsSection extends StatefulWidget {
     required this.team,
     required this.collection,
     required this.meta,
+    this.openPokemon,
   });
 
   final TeamController team;
   final CollectionController collection;
   final MetaController meta;
+  final OpenPokemon? openPokemon;
 
   @override
   State<_ThreatsSection> createState() => _ThreatsSectionState();
@@ -941,12 +974,22 @@ class _ThreatsSectionState extends State<_ThreatsSection> {
                   key: ValueKey<String>('threat-$i'),
                   threat: threats[i],
                   members: members,
+                  onTap: _openerFor(threats[i].opponent),
                 ),
               ),
           ],
         );
       },
     );
+  }
+
+  /// Ouvre la fiche de l'adversaire, ou `null` si impossible.
+  VoidCallback? _openerFor(MetaEntry opponent) {
+    final open = widget.openPokemon;
+    final name = opponent.species ?? opponent.name;
+    final species = widget.collection.repository.findByName(name);
+    if (open == null || species == null) return null;
+    return () => open(context, species);
   }
 
   static TeamCandidate _member(
@@ -975,10 +1018,14 @@ class _ThreatRow extends StatelessWidget {
     super.key,
     required this.threat,
     required this.members,
+    this.onTap,
   });
 
   final TeamThreat threat;
   final List<TeamCandidate> members;
+
+  /// Ouvre la fiche de l'adversaire, ou `null`.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -987,6 +1034,14 @@ class _ThreatRow extends StatelessWidget {
     final names = <String>[
       for (final i in threat.beaten) members[i].species,
     ].join(', ');
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: _threatBox(theme, o, names),
+    );
+  }
+
+  Widget _threatBox(ThemeData theme, MetaEntry o, String names) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
       decoration: BoxDecoration(

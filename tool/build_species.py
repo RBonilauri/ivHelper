@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Génère assets/species.json et assets/moves.json à partir de sources communautaires.
 
-Usage : build_species.py GAMEMASTER SPECIES_NAMES MOVES MOVE_NAMES SORTIE_ESPECES SORTIE_ATTAQUES
+Usage : build_species.py GAMEMASTER SPECIES_NAMES MOVES MOVE_NAMES SORTIE_ESPECES SORTIE_ATTAQUES [GAME_MASTER_JEU]
 
 - GAMEMASTER : src/data/gamemaster.json du dépôt pvpoke (licence MIT) :
   stats de base, types, attaques immédiates et chargées.
 - SPECIES_NAMES, MOVES, MOVE_NAMES : data/v2/csv/pokemon_species_names.csv,
   moves.csv et move_names.csv du dépôt PokéAPI (noms français, langue 5).
+- GAME_MASTER_JEU (facultatif) : latest/latest.json du dépôt PokeMiners
+  game_masters (données du jeu) : coût des évolutions en bonbons, objets et
+  conditions (champ « evolutions »), énergie des méga (« megaEnergy »), coût
+  de la deuxième attaque chargée et distance de copain. Sans lui, la ligne
+  évolutive vient de PvPoke, sans coûts.
 Écarte les variantes obscures et les costumes. Les méga-évolutions et
 primo-résurgences sortes (« Méga-Dracaufeu X », « Primo-Kyogre ») ont le champ
 « mega » : le nom de leur espèce de base.
@@ -178,7 +183,202 @@ def choose_megas(pokemon, fr):
     return out
 
 
-def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_moves):
+# Objets d'évolution (noms du jeu en français).
+ITEMS_FR = {
+    "ITEM_SUN_STONE": "Pierre Soleil",
+    "ITEM_KINGS_ROCK": "Roche Royale",
+    "ITEM_METAL_COAT": "Peau Métal",
+    "ITEM_DRAGON_SCALE": "Écaille Draco",
+    "ITEM_UP_GRADE": "Améliorator",
+    "ITEM_GEN4_EVOLUTION_STONE": "Pierre Sinnoh",
+    "ITEM_GEN5_EVOLUTION_STONE": "Pierre Unys",
+    "ITEM_OTHER_EVOLUTION_STONE_MAPLE_A": "Pomme Sucrée",
+    "ITEM_OTHER_EVOLUTION_STONE_MAPLE_B": "Pomme Acidulée",
+    "ITEM_OTHER_EVOLUTION_STONE_MAPLE_C": "Pomme Nectar",
+    "ITEM_OTHER_EVOLUTION_STONE_A": "Pièce de Mordudor",
+    "ITEM_BEANS": "Cellule de Zygarde",
+}
+LURES_FR = {
+    "ITEM_TROY_DISK_MAGNETIC": "Module Leurre Magnétique",
+    "ITEM_TROY_DISK_GLACIAL": "Module Leurre Glaciaire",
+    "ITEM_TROY_DISK_MOSSY": "Module Leurre Moussu",
+    "ITEM_TROY_DISK_RAINY": "Module Leurre Pluvieux",
+}
+# Formes régionales : jeton du jeu → suffixe PvPoke.
+GAME_FORMS = {
+    "ALOLA": "alolan", "GALARIAN": "galarian",
+    "HISUIAN": "hisuian", "PALDEA": "paldean",
+}
+
+
+def item_name(item):
+    if item in ITEMS_FR:
+        return ITEMS_FR[item]
+    return item.removeprefix("ITEM_").replace("_", " ").title()
+
+
+def type_list(types):
+    """« Poison », « Spectre ou Psy » depuis POKEMON_TYPE_POISON…"""
+    names = [TYPES_FR.get(t.removeprefix("POKEMON_TYPE_").lower(), t) for t in types]
+    return " ou ".join(names)
+
+
+def quest_text(template):
+    """Phrase française d'une quête d'évolution, ou « Quête spéciale »."""
+    q = (template or {}).get("evolutionQuestTemplate") or {}
+    goals = q.get("goals") or [{}]
+    n = goals[0].get("target", 1)
+    conditions = goals[0].get("condition", [])
+    types = []
+    for c in conditions:
+        types += (c.get("withPokemonType") or {}).get("pokemonType", [])
+        types += (c.get("withOpponentPokemonBattleStatus") or {}).get(
+            "opponentPokemonType", [])
+    kind = q.get("questType")
+    plural = "s" if n > 1 else ""
+    if kind == "QUEST_CATCH_POKEMON" and types:
+        return f"Attraper {n} Pokémon {type_list(types)}"
+    if kind == "QUEST_FIGHT_POKEMON" and types:
+        return f"Vaincre {n} Pokémon {type_list(types)}"
+    if kind == "QUEST_COMPLETE_BATTLE" and types:
+        return f"Gagner {n} raid{plural} avec des Pokémon {type_list(types)}"
+    if kind in ("QUEST_COMPLETE_BATTLE", "QUEST_COMPLETE_RAID_BATTLE"):
+        return f"Gagner {n} raid{plural}"
+    if kind == "QUEST_BUDDY_EVOLUTION_WALK":
+        return f"Marcher {n} km avec lui en copain"
+    if kind == "QUEST_BUDDY_EARN_AFFECTION_POINTS":
+        return f"Gagner {n} cœur{plural} avec lui en copain"
+    if kind == "QUEST_BUDDY_FEED":
+        return f"Lui donner {n} friandise{plural} en copain"
+    if kind == "QUEST_LAND_THROW":
+        return f"Réussir {n} lancer{plural} Excellent{plural}"
+    if kind == "QUEST_USE_INCENSE":
+        return f"Utiliser {n} Encens"
+    return "Quête spéciale"
+
+
+def game_settings(path):
+    """[(réglages Pokémon)] et {identifiant de modèle: modèle} du game master
+    du jeu."""
+    templates = json.load(open(path, encoding="utf-8"))
+    by_id = {t["templateId"]: t.get("data", {}) for t in templates}
+    settings = [
+        t["data"]["pokemonSettings"]
+        for t in templates
+        if "pokemonSettings" in t.get("data", {})
+    ]
+    return settings, by_id
+
+
+def pvpoke_id(pokemon_id, form, known):
+    """Identifiant PvPoke d'un Pokémon du jeu (MEOWTH, MEOWTH_ALOLA →
+    meowth_alolan), ou None s'il n'a pas d'équivalent.
+
+    Une forme sans équivalent (Floette rouge, Prismillon des sables…) se
+    rabat sur l'espèce, sauf une forme régionale : Miaouss d'Alola ne
+    devient jamais Miaouss."""
+    base = pokemon_id.lower()
+    token = form[len(pokemon_id) + 1:] if form and form.startswith(pokemon_id + "_") else ""
+    if token in ("", "NORMAL"):
+        return base if base in known else None
+    candidate = f"{base}_{GAME_FORMS.get(token, token.lower())}"
+    if candidate in known:
+        return candidate
+    if token in GAME_FORMS:
+        return None
+    return base if base in known else None
+
+
+def evolution_entry(branch, target_name, game_by_id, move_names):
+    """Coût et conditions d'une évolution, au format de species.json."""
+    e = {"to": target_name}
+    if "candyCost" in branch:
+        e["candy"] = branch["candyCost"]
+    if "candyCostPurified" in branch:
+        e["candyPurified"] = branch["candyCostPurified"]
+    if "evolutionItemRequirement" in branch:
+        e["item"] = item_name(branch["evolutionItemRequirement"])
+        if branch.get("evolutionItemRequirementCost", 1) > 1:
+            e["itemCount"] = branch["evolutionItemRequirementCost"]
+    if "lureItemRequirement" in branch:
+        lure = branch["lureItemRequirement"]
+        e["lure"] = LURES_FR.get(lure, item_name(lure))
+    if branch.get("noCandyCostViaTrade"):
+        e["tradeFree"] = True
+    quests = [
+        quest_text(game_by_id.get(q["questRequirementTemplateId"]))
+        for q in branch.get("questDisplay", [])
+    ]
+    walk = any(q.startswith("Marcher") for q in quests)
+    if branch.get("kmBuddyDistanceRequirement") and not walk:
+        e["buddyKm"] = branch["kmBuddyDistanceRequirement"]
+    if branch.get("mustBeBuddy") and not walk and "buddyKm" not in e:
+        e["buddy"] = True
+    for flag, value in (("onlyDaytime", "day"), ("onlyNighttime", "night"),
+                        ("onlyDuskPeriod", "dusk"), ("onlyFullMoon", "fullMoon")):
+        if branch.get(flag):
+            e["time"] = value
+    if "genderRequirement" in branch:
+        e["gender"] = branch["genderRequirement"].lower()
+    if branch.get("onlyUpsideDown"):
+        e["upsideDown"] = True
+    if "evolutionMoveRequirement" in branch:
+        move = branch["evolutionMoveRequirement"]
+        e["move"] = move_names.get(move, move)
+    if quests:
+        e["quest"] = " ; ".join(quests)
+    return e
+
+
+def game_data(path, known_ids, label_of, move_names):
+    """Évolutions, énergie méga et autres coûts lus dans le game master du jeu.
+
+    Renvoie ({id PvPoke source: {id PvPoke cible: branche}}, {id méga PvPoke:
+    (énergie, énergie ensuite, attaque requise)}, {id PvPoke: {réglages}})."""
+    settings, by_id = game_settings(path)
+    # Toute espèce connue du jeu a une entrée, même sans évolution : celles
+    # que PvPoke lui prête sans que le jeu les permette sont écartées.
+    branches = {}
+    megas = {}
+    extras = {}
+    for st in settings:
+        source = pvpoke_id(st["pokemonId"], st.get("form"), known_ids)
+        if source is None:
+            continue
+        third = st.get("thirdMove") or {}
+        extra = {}
+        if third.get("stardustToUnlock"):
+            extra["thirdMoveDust"] = third["stardustToUnlock"]
+        if third.get("candyToUnlock"):
+            extra["thirdMoveCandy"] = third["candyToUnlock"]
+        if st.get("kmBuddyDistance"):
+            extra["buddyDistance"] = st["kmBuddyDistance"]
+        # Le premier modèle (sans forme, puis _NORMAL) l'emporte.
+        if extra and source not in extras:
+            extras[source] = extra
+        branches.setdefault(source, {})
+        for b in st.get("evolutionBranch", []):
+            if "temporaryEvolution" in b:
+                kind = b["temporaryEvolution"].removeprefix("TEMP_EVOLUTION_").lower()
+                mega_id = f"{source}_{kind}"
+                if mega_id in known_ids:
+                    megas[mega_id] = (
+                        b.get("temporaryEvolutionEnergyCost"),
+                        b.get("temporaryEvolutionEnergyCostSubsequent"),
+                        b.get("evolutionMoveRequirement"),
+                    )
+                continue
+            if "evolution" not in b:
+                continue
+            target = pvpoke_id(b["evolution"], b.get("form"), known_ids)
+            if target is None or target == source:
+                continue
+            branches.setdefault(source, {}).setdefault(target, b)
+    return branches, megas, extras
+
+
+def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_moves,
+         game_master=None):
     fr = french_species(species_csv)
     fr_moves = french_moves(moves_csv, move_names_csv)
     data = json.load(open(gamemaster, encoding="utf-8"))
@@ -205,6 +405,46 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
     ]
     mega_of = {p["speciesId"]: base for _, p, base in megas}
     base_ids = {label: p["speciesId"] for label, p in choose_species(data["pokemon"], fr)}
+
+    label_of = {p["speciesId"]: label for label, p in choose_species(data["pokemon"], fr)}
+    label_of.update({p["speciesId"]: label for label, p, _ in megas})
+    move_names = {
+        m["moveId"]: move_name(m["moveId"], m["name"], fr_moves) for m in data["moves"]
+    }
+    if game_master:
+        branches, mega_energy, extras = game_data(
+            game_master, set(label_of), label_of, move_names)
+        _, game_by_id = game_settings(game_master)
+    else:
+        branches, mega_energy, extras, game_by_id = {}, {}, {}, {}
+
+    def evolutions(p):
+        """Évolutions de p : ordre de PvPoke (ligne de la même forme
+        régionale), puis celles que seul le jeu connaît."""
+        sid = p["speciesId"]
+        targets = []
+        region = next((r for r in GAME_FORMS.values() if sid.endswith("_" + r)), None)
+        for t in (p.get("family") or {}).get("evolutions", []):
+            # Une forme régionale évolue en la forme de sa région quand elle
+            # existe (Colimucus de Hisui → Muplodocus de Hisui).
+            if region and not t.endswith("_" + region) and f"{t}_{region}" in label_of:
+                t = f"{t}_{region}"
+            if t in label_of and t not in mega_of and t not in targets:
+                targets.append(t)
+        known = branches.get(sid)
+        if known is not None:
+            # Le jeu fait foi : seulement les évolutions qu'il permet.
+            targets = [t for t in targets if t in known]
+            targets += [t for t in known if t not in targets and t not in mega_of]
+        else:
+            known = {}
+        out = []
+        for t in targets:
+            if t in known:
+                out.append(evolution_entry(known[t], label_of[t], game_by_id, move_names))
+            else:
+                out.append({"to": label_of[t]})
+        return out
 
     for label, p in choose_species(data["pokemon"], fr) + [(l, p) for l, p, _ in megas]:
         b = p["baseStats"]
@@ -233,6 +473,18 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
         }
         if base_name:
             entry["mega"] = base_name
+            energy = mega_energy.get(p["speciesId"])
+            if energy and energy[0]:
+                entry["megaEnergy"] = energy[0]
+                if energy[1]:
+                    entry["megaEnergyNext"] = energy[1]
+                if energy[2]:
+                    entry["megaMove"] = move_names.get(energy[2], energy[2])
+        else:
+            evos = evolutions(p)
+            if evos:
+                entry["evolutions"] = evos
+            entry.update(extras.get(p["speciesId"], {}))
         result.append(entry)
     moves = {}
     for m in data["moves"]:
@@ -275,4 +527,4 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:7])
+    main(*sys.argv[1:8])

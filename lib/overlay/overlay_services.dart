@@ -31,6 +31,9 @@ abstract interface class OverlayWindow {
 
   /// Copie [text] dans le presse-papiers ; vrai si c'est fait.
   Future<bool> copyText(String text);
+
+  /// Repasse en pastille et ouvre l'appli sur la fiche de [speciesName].
+  Future<void> openInApp(String speciesName);
 }
 
 /// Lecture réelle : MediaProjection, ML Kit et analyse des barres.
@@ -142,6 +145,12 @@ class PluginOverlayWindow implements OverlayWindow {
     await FlutterOverlayWindow.closeOverlay();
   }
 
+  @override
+  Future<void> openInApp(String speciesName) async {
+    await showBubble();
+    await IvhelperCapture.openApp('$pokemonActionPrefix$speciesName');
+  }
+
   /// Dans la pastille, `Clipboard.setData` est sans effet (pas d'activité,
   /// donc pas de gestionnaire du canal « flutter/platform ») : on passe par
   /// le plugin natif, et seulement à défaut par `Clipboard`.
@@ -157,6 +166,16 @@ class PluginOverlayWindow implements OverlayWindow {
     await Clipboard.setData(ClipboardData(text: text));
     return true;
   }
+}
+
+/// Préfixe de la demande « ouvrir la fiche Pokémon » envoyée par la pastille.
+const String pokemonActionPrefix = 'pokemon:';
+
+/// Nom de l'espèce d'une demande « pokemon:<nom> », ou `null`.
+String? pokemonOfAction(String action) {
+  if (!action.startsWith(pokemonActionPrefix)) return null;
+  final name = action.substring(pokemonActionPrefix.length).trim();
+  return name.isEmpty ? null : name;
 }
 
 /// Côté en pixels physiques d'une fenêtre de [dp] dp : `showOverlay` du
@@ -175,9 +194,13 @@ abstract interface class OverlayLauncher {
 /// (raccourci « Lancer la pastille ») et tuile des réglages rapides
 /// d'Android.
 abstract interface class LaunchActions {
-  /// Appelle [onBubble] à chaque demande, y compris celle qui a ouvert
-  /// l'appli avant l'écoute.
-  void listen(void Function() onBubble);
+  /// Appelle [onBubble] à chaque demande de pastille, et [onPokemon] à
+  /// chaque demande de fiche Pokémon (bouton de la pastille), y compris
+  /// celle qui a ouvert l'appli avant l'écoute.
+  void listen(
+    void Function() onBubble, {
+    void Function(String speciesName)? onPokemon,
+  });
 
   /// Renvoie l'appli en arrière-plan pour retrouver l'appli précédente (le
   /// jeu).
@@ -190,14 +213,23 @@ class PluginLaunchActions implements LaunchActions {
   const PluginLaunchActions();
 
   @override
-  void listen(void Function() onBubble) {
+  void listen(
+    void Function() onBubble, {
+    void Function(String speciesName)? onPokemon,
+  }) {
     if (!Platform.isAndroid) return;
-    IvhelperCapture.onLaunchAction(() async {
-      if (await IvhelperCapture.takeLaunchAction() == 'bubble') onBubble();
-    });
-    unawaited(() async {
-      if (await IvhelperCapture.takeLaunchAction() == 'bubble') onBubble();
-    }());
+    Future<void> take() async {
+      final action = await IvhelperCapture.takeLaunchAction();
+      if (action == null) return;
+      if (action == 'bubble') {
+        onBubble();
+      } else if (pokemonOfAction(action) case final name?) {
+        onPokemon?.call(name);
+      }
+    }
+
+    IvhelperCapture.onLaunchAction(take);
+    unawaited(take());
   }
 
   @override

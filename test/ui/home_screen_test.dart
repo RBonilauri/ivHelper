@@ -253,6 +253,44 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('fiche Pokémon demandée par la pastille', (tester) async {
+    final actions = FakeLaunchActions(pendingPokemon: 'Flambusard');
+    await _pumpApp(tester, launchActions: actions);
+    await tester.pumpAndSettle();
+    expect(find.text('N° 663'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // Appli déjà ouverte : nouvelle demande.
+    actions.firePokemon('Flambusard (Obscur)');
+    await tester.pumpAndSettle();
+    expect(find.text('N° 663'), findsOneWidget);
+  });
+
+  testWidgets('fiche Pokémon : depuis l\'accueil et depuis la fiche méta',
+      (tester) async {
+    await _pumpApp(tester);
+    expect(find.byKey(const ValueKey<String>('open-pokemon')), findsNothing);
+    await tester.enterText(find.byType(TextField).first, 'Flambusard');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('open-pokemon')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('pokemon-header')), findsOneWidget);
+    expect(find.text('N° 663'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Paramètres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Méta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('meta-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('meta-open-pokemon')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('pokemon-header')), findsOneWidget);
+    expect(find.text('N° 663'), findsOneWidget);
+  });
+
   testWidgets('enregistrer avec ligue et options, filtrer, voir, supprimer',
       (tester) async {
     await _pumpApp(tester);

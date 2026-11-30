@@ -41,6 +41,10 @@ class FakeOverlayWindow implements OverlayWindow {
   final List<String> copied = <String>[];
 
   @override
+  Future<void> openInApp(String speciesName) async =>
+      calls.add('open:$speciesName');
+
+  @override
   Future<bool> copyText(String text) async {
     copied.add(text);
     return true;
@@ -61,25 +65,42 @@ class FakeScreenScanner implements ScreenScanner {
 
 /// Lancements rapides simulés (raccourci de l'icône, tuile).
 class FakeLaunchActions implements LaunchActions {
-  /// Crée la source ; [pending] simule une appli ouverte par un raccourci.
-  FakeLaunchActions({this.pending = false});
+  /// Crée la source ; [pending] simule une appli ouverte par un raccourci,
+  /// [pendingPokemon] par le bouton « fiche » de la pastille.
+  FakeLaunchActions({this.pending = false, this.pendingPokemon});
 
   /// Vrai si une demande attend l'écoute.
   bool pending;
 
+  /// Espèce d'une demande de fiche qui attend l'écoute, ou `null`.
+  String? pendingPokemon;
+
   void Function()? _onBubble;
+  void Function(String speciesName)? _onPokemon;
 
   /// Nombre de retours à l'appli précédente.
   int leaves = 0;
 
   @override
-  void listen(void Function() onBubble) {
+  void listen(
+    void Function() onBubble, {
+    void Function(String speciesName)? onPokemon,
+  }) {
     _onBubble = onBubble;
+    _onPokemon = onPokemon;
     if (pending) {
       pending = false;
       onBubble();
     }
+    final name = pendingPokemon;
+    if (name != null) {
+      pendingPokemon = null;
+      onPokemon?.call(name);
+    }
   }
+
+  /// Simule le bouton « fiche » de la pastille, appli ouverte.
+  void firePokemon(String name) => _onPokemon?.call(name);
 
   /// Simule un appui sur le raccourci ou la tuile, appli ouverte.
   void fire() => _onBubble?.call();

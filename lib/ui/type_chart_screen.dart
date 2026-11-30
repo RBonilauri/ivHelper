@@ -72,7 +72,7 @@ class _TypeChartScreenState extends State<TypeChartScreen> {
             _TypeGrid(picked: _picked, onTap: _toggle),
             if (_picked.isNotEmpty) ...<Widget>[
               const SizedBox(height: 12),
-              _DefenseCard(types: _picked),
+              DefenseCard(types: _picked),
               for (final t in _picked) ...<Widget>[
                 const SizedBox(height: 10),
                 _AttackCard(type: t),
@@ -174,9 +174,11 @@ class _GridCell extends StatelessWidget {
   }
 }
 
-/// Dégâts subis par un Pokémon de ces types, groupés par multiplicateur.
-class _DefenseCard extends StatelessWidget {
-  const _DefenseCard({required this.types});
+/// Dégâts subis par un Pokémon de ces types, groupés par multiplicateur
+/// (table des types et fiche Pokémon).
+class DefenseCard extends StatelessWidget {
+  /// Crée la carte pour un Pokémon de [types].
+  const DefenseCard({super.key, required this.types});
 
   final List<PokeType> types;
 
