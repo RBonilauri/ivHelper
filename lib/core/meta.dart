@@ -162,7 +162,24 @@ class MetaEntry {
 /// La méta d'une date donnée, par ligue.
 class MetaSnapshot {
   /// Crée une méta.
-  const MetaSnapshot({required this.updated, required this.leagues});
+  const MetaSnapshot({
+    required this.updated,
+    required this.leagues,
+    this.order = const <String, List<String>>{},
+  });
+
+  /// Tout le classement PvPoke de chaque ligue (clé de [MetaLeague] ou
+  /// `little` pour la Mini), noms affichés dans l'ordre ; vide pour une
+  /// ancienne méta.
+  final Map<String, List<String>> order;
+
+  /// Rang de [name] dans tout le classement de la ligue [leagueKey], ou
+  /// `null`.
+  int? fullRankOf(String name, String leagueKey) => null;
+
+  /// Nombre de Pokémon de tout le classement de [leagueKey], ou `null` sans
+  /// classement complet.
+  int? rankedCount(String leagueKey) => null;
 
   /// Lit `meta.json` produit par `tool/build_meta.py`.
   ///

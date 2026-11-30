@@ -28,6 +28,8 @@ jobs:
             # Ligues méga (méga-évolutions admises).
             curl -sSfL -o "rankings-mega-$c.json" "$P/rankings/mega/overall/rankings-$c.json"
           done
+          # Ligue Mini : seulement le classement complet (rang dans la fiche).
+          curl -sSfL -o rankings-500.json "$P/rankings/all/overall/rankings-500.json"
           for f in pokemon_species_names moves move_names; do
             curl -sSfLO "$A/$f.csv"
           done
