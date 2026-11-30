@@ -31,6 +31,10 @@ class TeamCandidate {
   /// Identifiant de l'entrée de collection.
   final String id;
 
+  /// Clé unique du candidat : entrée et forme jouée (une entrée a un
+  /// candidat par forme méga cochée).
+  String get key => '$id|$species';
+
   /// Nom de l'espèce.
   final String species;
 
@@ -138,6 +142,7 @@ List<TeamProposal> bestTeams(
   int top = 50,
   int count = 3,
   List<Fighter?>? opponentFighters,
+  Set<String> imposed = const <String>{},
 }) {
   final foes = opponents.take(top).toList();
   final n = foes.length;

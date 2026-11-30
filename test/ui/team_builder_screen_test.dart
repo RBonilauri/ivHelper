@@ -27,6 +27,7 @@ final SpeciesRepository _repository = SpeciesRepository(<Species>[
   _species(9, 'Tortank', PokeType.water, 'WATER_GUN'),
   _species(392, 'Simiabraz', PokeType.fire, 'EMBER'),
   _species(466, 'Élekable', PokeType.electric, 'THUNDER_SHOCK'),
+  _species(143, 'Ronflex', PokeType.normal, 'TACKLE'),
 ]);
 
 final MoveBook _moves = MoveBook(const <Move>[
@@ -38,6 +39,7 @@ final MoveBook _moves = MoveBook(const <Move>[
     type: PokeType.electric,
     isFast: true,
   ),
+  Move(id: 'TACKLE', nameFr: 'Charge', type: PokeType.normal, isFast: true),
 ]);
 
 Map<String, Object?> _opponent(
@@ -146,5 +148,110 @@ void main() {
       <String?>[ids['Tortank'], ids['Simiabraz'], ids['Élekable']],
     );
     expect(team.slots[1].fast?.id, 'EMBER');
+  });
+
+  testWidgets('« Ma meilleure équipe » : imposer un ou deux Pokémon',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemorySettingsStore();
+    final collection = CollectionController(
+      repository: _repository,
+      moves: _moves,
+      store: store,
+    );
+    final team =
+        TeamController(repository: _repository, moves: _moves, store: store);
+    final meta = MetaController(
+      source: FakeMetaSource(local: _metaJson),
+      store: store,
+    );
+    await tester.runAsync(meta.ensureLoaded);
+    final ids = <String, String>{};
+    for (final s in <String>['Tortank', 'Simiabraz', 'Élekable', 'Ronflex']) {
+      final species = _repository.findByName(s)!;
+      ids[s] = collection
+          .add(
+            species,
+            const Iv(0, 15, 15),
+            50,
+            SaveOptions(league: League.great, fastMove: species.fastMoves.first),
+          )
+          .id;
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeamBuilderScreen(team: team, collection: collection, meta: meta),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('best-team')));
+    await tester.pumpAndSettle();
+    Finder card(int i) => find.byKey(ValueKey<String>('best-team-$i'));
+
+    // Imposer Ronflex : il est dans toutes les équipes.
+    final ronflex = '${ids['Ronflex']}|Ronflex';
+    await tester.tap(find.byKey(const ValueKey<String>('best-impose-add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'ronf',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey<String>('best-impose-pick-${ids['Tortank']}|Tortank')),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(ValueKey<String>('best-impose-pick-$ronflex')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey<String>('best-imposed-$ronflex')), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      expect(
+        find.descendant(of: card(i), matching: find.text('Ronflex')),
+        findsOneWidget,
+        reason: 'équipe $i',
+      );
+    }
+    expect(card(3), findsNothing);
+
+    // Deux imposés au plus ; Ronflex n'est plus proposé.
+    await tester.tap(find.byKey(const ValueKey<String>('best-impose-add')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey<String>('best-impose-pick-$ronflex')), findsNothing);
+    final tortank = '${ids['Tortank']}|Tortank';
+    await tester.tap(find.byKey(ValueKey<String>('best-impose-pick-$tortank')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('best-impose-add')), findsNothing);
+    expect(card(1), findsOneWidget);
+    expect(card(2), findsNothing);
+    for (var i = 0; i < 2; i++) {
+      expect(
+        find.descendant(of: card(i), matching: find.text('Tortank')),
+        findsOneWidget,
+      );
+    }
+
+    // Ne plus imposer Ronflex.
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(ValueKey<String>('best-imposed-$ronflex')),
+        matching: find.byTooltip('Ne plus imposer'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey<String>('best-imposed-$ronflex')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('best-impose-add')), findsOneWidget);
+    expect(card(2), findsOneWidget);
+
+    // L'équipe choisie se place comme d'habitude.
+    await tester.tap(find.byKey(const ValueKey<String>('best-use-0')));
+    await tester.pumpAndSettle();
+    expect(
+      <String?>[for (final s in team.slots) s.species?.nameFr],
+      contains('Tortank'),
+    );
   });
 }
