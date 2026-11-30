@@ -195,13 +195,27 @@ class MetaCup {
   final List<String> order;
 
   /// Ligue de même limite de PC (tag de collection), `null` en Mini.
-  MetaLeague? get league => null;
+  MetaLeague? get league => switch (cp) {
+        500 => null,
+        1500 => MetaLeague.great,
+        2500 => MetaLeague.ultra,
+        _ => MetaLeague.master,
+      };
 
   /// Nom de la ligue de même limite : Mini, Super, Hyper ou Master.
-  String get leagueLabel => '';
+  String get leagueLabel => league?.label ?? 'Mini';
 
   /// Rang de [name] dans tout le classement de la coupe, ou `null`.
-  int? rankOf(String name) => null;
+  int? rankOf(String name) {
+    final index = _indexes[this] ??= <String, int>{
+      for (var i = order.length - 1; i >= 0; i--) order[i]: i + 1,
+    };
+    return index[name];
+  }
+
+  /// Index nom → rang, calculé à la demande.
+  static final Expando<Map<String, int>> _indexes =
+      Expando<Map<String, int>>('coupes');
 }
 
 /// La méta d'une date donnée, par ligue.
@@ -272,6 +286,10 @@ class MetaSnapshot {
             for (final MapEntry(:key, :value) in orderRaw.entries)
               key: <String>[for (final n in value as List<dynamic>) n as String],
         },
+        cups: <MetaCup>[
+          for (final raw in (root['cups'] as List<dynamic>?) ?? const <dynamic>[])
+            _cup(raw as Map<String, dynamic>),
+        ],
         leagues: <MetaLeague, List<MetaEntry>>{
           for (final league in MetaLeague.values)
             league: <MetaEntry>[
@@ -372,6 +390,19 @@ MetaEntry _entry(Map<String, dynamic> raw) => MetaEntry(
       ],
       bestMatchups: _strings(raw['bestMatchups']),
       worstMatchups: _strings(raw['worstMatchups']),
+    );
+
+MetaCup _cup(Map<String, dynamic> raw) => MetaCup(
+      key: raw['key'] as String,
+      title: raw['title'] as String,
+      cp: (raw['cp'] as num).toInt(),
+      current: raw['current'] as bool? ?? false,
+      rules: _strings(raw['rules']),
+      entries: <MetaEntry>[
+        for (final e in raw['entries'] as List<dynamic>)
+          _entry(e as Map<String, dynamic>),
+      ],
+      order: _strings(raw['order']),
     );
 
 MetaMove _move(Map<String, dynamic> raw) => MetaMove(

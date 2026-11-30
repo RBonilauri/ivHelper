@@ -94,6 +94,21 @@ class _MetaScreenState extends State<MetaScreen> {
   Set<PokeType> _moveTypes = const <PokeType>{};
   bool _ownedOnly = false;
 
+  /// Vrai pour afficher les coupes de la Ligue de combat au lieu des ligues.
+  bool _cupMode = false;
+
+  /// Coupe choisie ; `null` : la première (celle du moment).
+  String? _cupKey;
+
+  /// Coupe affichée, ou `null` sans coupe classée.
+  MetaCup? _cupOf(MetaSnapshot data) {
+    if (data.cups.isEmpty) return null;
+    return data.cups.firstWhere(
+      (c) => c.key == _cupKey,
+      orElse: () => data.cups.first,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -143,15 +158,21 @@ class _MetaScreenState extends State<MetaScreen> {
                 ),
               );
             }
-            final league = data.leagues[_board] ?? const <MetaEntry>[];
+            final cup = _cupMode ? _cupOf(data) : null;
+            final league = _cupMode
+                ? cup?.entries ?? const <MetaEntry>[]
+                : data.leagues[_board] ?? const <MetaEntry>[];
+            // Ligue des Pokémon possédés : celle de même limite de PC que la
+            // coupe (aucune en Mini).
+            final owner = _cupMode ? cup?.league : _board;
+            int? ownedRank(MetaEntry e) =>
+                owner == null ? null : widget.actions.ownedRank(e, owner);
             final entries = filterMeta(
               league,
               query: _filter,
               types: _types,
               moveTypes: _moveTypes,
-              keep: _ownedOnly
-                  ? (e) => widget.actions.ownedRank(e, _board) != null
-                  : null,
+              keep: _ownedOnly ? (e) => ownedRank(e) != null : null,
             );
             return ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -162,6 +183,7 @@ class _MetaScreenState extends State<MetaScreen> {
                     theme,
                     data,
                     league,
+                    cup: cup,
                     empty: entries.isEmpty,
                   );
                 }
@@ -169,12 +191,15 @@ class _MetaScreenState extends State<MetaScreen> {
                 return _MetaTile(
                   entry: e,
                   species: widget.actions.speciesFor(e),
-                  ownedRank: widget.actions.ownedRank(e, _board),
+                  ownedRank: ownedRank(e),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => MetaDetailScreen(
                         entry: e,
-                        league: _board,
+                        league: owner ?? MetaLeague.great,
+                        boardLabel: cup == null
+                            ? null
+                            : '${cup.title} (${cup.leagueLabel})',
                         actions: widget.actions,
                       ),
                     ),
@@ -192,6 +217,7 @@ class _MetaScreenState extends State<MetaScreen> {
     ThemeData theme,
     MetaSnapshot data,
     List<MetaEntry> league, {
+    required MetaCup? cup,
     required bool empty,
   }) {
     final typeCounts = <PokeType, int>{};
@@ -207,36 +233,90 @@ class _MetaScreenState extends State<MetaScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        SegmentedButton<MetaLeague>(
-          showSelectedIcon: false,
-          segments: <ButtonSegment<MetaLeague>>[
-            for (final l in MetaLeague.bases)
-              ButtonSegment<MetaLeague>(
-                value: l,
-                label: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(l.label),
-                    Text(l.cap, style: theme.textTheme.labelSmall),
-                  ],
+        if (!_cupMode)
+          SegmentedButton<MetaLeague>(
+            showSelectedIcon: false,
+            segments: <ButtonSegment<MetaLeague>>[
+              for (final l in MetaLeague.bases)
+                ButtonSegment<MetaLeague>(
+                  value: l,
+                  label: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(l.label),
+                      Text(l.cap, style: theme.textTheme.labelSmall),
+                    ],
+                  ),
                 ),
-              ),
-          ],
-          selected: <MetaLeague>{_league},
-          onSelectionChanged: (s) => setState(() => _league = s.first),
-        ),
-        const SizedBox(height: 6),
-        FilterChip(
-          key: const ValueKey<String>('meta-mega'),
-          avatar: const Icon(Icons.bolt, size: 18),
-          label: Text(
-            _mega ? '${_board.label} (méga admises)' : 'Méga',
+            ],
+            selected: <MetaLeague>{_league},
+            onSelectionChanged: (s) => setState(() => _league = s.first),
           ),
-          tooltip: 'Classement avec les méga-évolutions admises',
-          selected: _mega,
-          showCheckmark: false,
-          onSelected: (v) => setState(() => _mega = v),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: <Widget>[
+            if (!_cupMode)
+              FilterChip(
+                key: const ValueKey<String>('meta-mega'),
+                avatar: const Icon(Icons.bolt, size: 18),
+                label: Text(
+                  _mega ? '${_board.label} (méga admises)' : 'Méga',
+                ),
+                tooltip: 'Classement avec les méga-évolutions admises',
+                selected: _mega,
+                showCheckmark: false,
+                onSelected: (v) => setState(() => _mega = v),
+              ),
+            FilterChip(
+              key: const ValueKey<String>('meta-cups'),
+              avatar: const Icon(Icons.emoji_events_outlined, size: 18),
+              label: const Text('Coupes'),
+              tooltip: 'Coupes de la Ligue de combat GO',
+              selected: _cupMode,
+              showCheckmark: false,
+              onSelected: (v) => setState(() => _cupMode = v),
+            ),
+          ],
         ),
+        if (_cupMode) ...<Widget>[
+          const SizedBox(height: 8),
+          if (cup == null)
+            Text(
+              'Aucune coupe de la Ligue de combat classée par PvPoke pour le '
+              'moment.',
+              key: const ValueKey<String>('cups-empty'),
+              style: theme.textTheme.bodyMedium,
+            )
+          else ...<Widget>[
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: <Widget>[
+                  for (final c in data.cups)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      child: ChoiceChip(
+                        key: ValueKey<String>('cup-${c.key}'),
+                        avatar: c.current
+                            ? const Icon(
+                                Icons.local_fire_department,
+                                size: 18,
+                              )
+                            : null,
+                        label: Text('${c.title} · ${c.leagueLabel}'),
+                        selected: c.key == cup.key,
+                        onSelected: (_) => setState(() => _cupKey = c.key),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            CupRules(cup: cup),
+          ],
+        ],
         const SizedBox(height: 4),
         Row(
           children: <Widget>[
@@ -268,7 +348,9 @@ class _MetaScreenState extends State<MetaScreen> {
         FilterChip(
           key: const ValueKey<String>('meta-owned'),
           avatar: const Icon(Icons.check_circle_outline, size: 18),
-          label: Text('Possédés en ${_board.label}'),
+          label: Text(
+            'Possédés en ${_cupMode ? cup?.leagueLabel ?? 'Super' : _board.label}',
+          ),
           selected: _ownedOnly,
           onSelected: (on) => setState(() => _ownedOnly = on),
         ),
@@ -454,7 +536,12 @@ class MetaDetailScreen extends StatelessWidget {
     required this.entry,
     required this.league,
     required this.actions,
+    this.boardLabel,
   });
+
+  /// Nom du classement affiché à la place de la ligue (« Coupe Rétro
+  /// (Super) »), ou `null`.
+  final String? boardLabel;
 
   /// Pokémon affiché.
   final MetaEntry entry;
@@ -505,7 +592,7 @@ class MetaDetailScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: <Widget>[
                     Text(
-                      '${league.label} · rang ${entry.rank}',
+                      '${boardLabel ?? league.label} · rang ${entry.rank}',
                       style: theme.textTheme.titleMedium,
                     ),
                     if (score != null)
@@ -720,6 +807,91 @@ class _NameList extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Règles d'une coupe, avec « En cours » pour celle du moment.
+class CupRules extends StatelessWidget {
+  /// Crée la carte des règles de [cup].
+  const CupRules({required this.cup, super.key});
+
+  /// Coupe affichée.
+  final MetaCup cup;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      key: const ValueKey<String>('cup-rules'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(Icons.emoji_events, size: 18),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '${cup.title} · ${cup.leagueLabel}',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                if (cup.current)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.tertiaryContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'En cours',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onTertiaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final rule in cup.rules)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3, right: 6),
+                      child: Icon(
+                        Icons.circle,
+                        size: 6,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(rule, style: theme.textTheme.bodySmall),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 4),
+            Text(
+              'Classement PvPoke de ${formatGrouped(cup.order.length)} '
+              'Pokémon admis.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

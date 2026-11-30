@@ -186,6 +186,14 @@ class _PokemonScreenState extends State<PokemonScreen> {
                   info: leaguesExplanation,
                   child: _LeagueGrid(species: _species, data: data),
                 ),
+                if (data != null && data.cups.isNotEmpty)
+                  _Rubric(
+                    key: const ValueKey<String>('pokemon-cups'),
+                    icon: Icons.military_tech_outlined,
+                    title: 'Coupes de la Ligue de combat',
+                    info: cupsExplanation,
+                    child: _Cups(species: _species, cups: data.cups),
+                  ),
                 _Rubric(
                   key: const ValueKey<String>('pokemon-moves'),
                   icon: Icons.flash_on_outlined,
@@ -1124,6 +1132,88 @@ class _BoardChips extends StatelessWidget {
             ),
         ],
       );
+}
+
+/// Explication de la rubrique des coupes, dans un « i ».
+const String cupsExplanation =
+    'Rang dans tout le classement PvPoke de chaque coupe de la Ligue de '
+    'combat GO où ce Pokémon est classé (sinon elle n\'apparaît pas). '
+    'Flamme : coupe proposée en ce moment. Les règles de chaque coupe sont '
+    'dans l\'onglet Méta, bouton « Coupes ».';
+
+/// Rang de l'espèce dans chaque coupe où elle est classée.
+class _Cups extends StatelessWidget {
+  const _Cups({required this.species, required this.cups});
+
+  final Species species;
+  final List<MetaCup> cups;
+
+  /// « n° 12 sur 340 · obscur n° 30 », ou `null` si pas classé.
+  String? _rankText(MetaCup cup) {
+    final normal = cup.rankOf(species.nameFr);
+    final shadow = cup.rankOf('${species.nameFr} (Obscur)');
+    if (normal == null && shadow == null) return null;
+    final of = ' sur ${formatGrouped(cup.order.length)}';
+    if (normal == null) return 'obscur n° ${formatGrouped(shadow!)}$of';
+    final main = 'n° ${formatGrouped(normal)}$of';
+    return shadow == null ? main : '$main · obscur n° ${formatGrouped(shadow)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final rows = <(MetaCup, String)>[
+      for (final c in cups)
+        if (_rankText(c) case final text?) (c, text),
+    ];
+    if (rows.isEmpty) {
+      return Text(
+        'Classé dans aucune coupe de PvPoke pour le moment.',
+        key: const ValueKey<String>('cups-none'),
+        style: theme.textTheme.bodySmall,
+      );
+    }
+    return Column(
+      children: <Widget>[
+        for (final (cup, text) in rows)
+          Padding(
+            key: ValueKey<String>('cup-row-${cup.key}'),
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: <Widget>[
+                Icon(
+                  cup.current
+                      ? Icons.local_fire_department
+                      : Icons.emoji_events_outlined,
+                  size: 18,
+                  color: cup.current
+                      ? theme.colorScheme.tertiary
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${cup.title} · ${cup.leagueLabel}',
+                    key: ValueKey<String>('cup-title-${cup.key}'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: cup.current ? FontWeight.w700 : null,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  text,
+                  key: ValueKey<String>('cup-rank-${cup.key}'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _Moves extends StatefulWidget {
