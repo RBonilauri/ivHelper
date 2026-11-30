@@ -558,4 +558,101 @@ void main() {
       expect(teams, hasLength(2));
     });
   });
+
+  group('Pokémon imposés', () {
+    List<String> ids(TeamProposal t) => <String>[for (final m in t.members) m.id];
+
+    test('un Pokémon imposé est dans chaque équipe proposée', () {
+      final cands = <TeamCandidate>[
+        _c('a', 'Aligatueur', PokeType.water, score: 90),
+        _c('b', 'Simiabraz', PokeType.fire, score: 80),
+        _c('c', 'Élekable', PokeType.electric, score: 70),
+        _c('d', 'Florizarre', PokeType.grass, score: 40),
+        _c('g', 'Ronflex', PokeType.normal, score: 10),
+      ];
+      expect(cands.last.key, 'g|Ronflex');
+      final teams = bestTeams(cands, _meta, imposed: <String>{'g|Ronflex'});
+      expect(teams, hasLength(3));
+      for (final t in teams) {
+        expect(ids(t), contains('g'));
+      }
+      expect(ids(teams.first), <String>['a', 'b', 'g']);
+      expect(teams.first.coverage, 1.0);
+      // Une clé inconnue (Pokémon supprimé) est ignorée.
+      expect(
+        ids(bestTeams(cands, _meta, imposed: <String>{'zzz|Mew'}).first),
+        <String>['a', 'b', 'c'],
+      );
+    });
+
+    test('imposé, un doublon moins bon en IV est gardé', () {
+      final teams = bestTeams(
+        <TeamCandidate>[
+          _c('a1', 'Aligatueur', PokeType.water, ivRank: 3),
+          _c('a2', 'Aligatueur', PokeType.water, ivRank: 40),
+          _c('b', 'Simiabraz', PokeType.fire),
+          _c('c', 'Élekable', PokeType.electric),
+        ],
+        _meta,
+        imposed: <String>{'a2|Aligatueur'},
+      );
+      expect(teams, hasLength(1));
+      expect(ids(teams.single), <String>['a2', 'b', 'c']);
+    });
+
+    test('deux Pokémon imposés : le troisième est choisi autour', () {
+      final teams = bestTeams(
+        <TeamCandidate>[
+          _c('a', 'Aligatueur', PokeType.water),
+          _c('b', 'Simiabraz', PokeType.fire),
+          _c('c', 'Élekable', PokeType.electric),
+          _c('d', 'Florizarre', PokeType.grass),
+          _c('g', 'Ronflex', PokeType.normal),
+        ],
+        _meta,
+        imposed: <String>{'d|Florizarre', 'g|Ronflex'},
+      );
+      expect(teams, hasLength(3));
+      for (final t in teams) {
+        expect(ids(t), containsAll(<String>['d', 'g']));
+      }
+      // Simiabraz couvre Ptéra et Corvaillus : (5/3 + 4/3) / 5 = 0,6.
+      expect(ids(teams.first), <String>['b', 'd', 'g']);
+      expect(teams.first.coverage, closeTo(0.6, 1e-9));
+    });
+
+    test('imposé même s\'il ne couvre rien, parmi beaucoup de candidats', () {
+      final teams = bestTeams(
+        <TeamCandidate>[
+          _c('a', 'Aligatueur', PokeType.water),
+          _c('b', 'Simiabraz', PokeType.fire),
+          _c('c', 'Élekable', PokeType.electric),
+          for (var i = 0; i < 45; i++) _c('f$i', 'Normal $i', PokeType.normal),
+        ],
+        _meta,
+        imposed: <String>{'f44|Normal 44'},
+      );
+      expect(teams, isNotEmpty);
+      for (final t in teams) {
+        expect(ids(t), contains('f44'));
+      }
+      expect(ids(teams.first), <String>['a', 'b', 'f44']);
+    });
+
+    test('deux imposés de la même espèce : aucune équipe', () {
+      expect(
+        bestTeams(
+          <TeamCandidate>[
+            _c('a1', 'Aligatueur', PokeType.water),
+            _c('a2', 'Aligatueur', PokeType.water),
+            _c('b', 'Simiabraz', PokeType.fire),
+            _c('c', 'Élekable', PokeType.electric),
+          ],
+          _meta,
+          imposed: <String>{'a1|Aligatueur', 'a2|Aligatueur'},
+        ),
+        isEmpty,
+      );
+    });
+  });
 }

@@ -8,6 +8,7 @@ import '../core/moves.dart';
 import '../core/species_repository.dart';
 import '../state/meta_controller.dart';
 import 'format.dart';
+import 'search_field.dart';
 import 'type_badge.dart';
 
 /// Explication de « Ma meilleure équipe », dans la bulle « i ».
@@ -22,7 +23,12 @@ const String bestTeamExplanation =
     'moins deux fois sur trois. Sans attaques connues, on se rabat sur les '
     'matchs PvPoke et les types. À égalité : meilleure note méta, puis '
     'meilleur rang d\'IV. En ligue méga, un Pokémon dont la case « Méga » '
-    'est cochée se bat sous cette forme.';
+    'est cochée se bat sous cette forme. Tu peux imposer un ou deux '
+    'Pokémon (épingle) : chaque équipe proposée les contient, et le reste '
+    'est choisi autour d\'eux.';
+
+/// Nombre maximal de Pokémon imposés.
+const int maxImposed = 2;
 
 /// Nombre de menaces affichées par proposition.
 const int _threatsShown = 5;
@@ -59,30 +65,107 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
   /// Ligue choisie (avec ou sans méga ; pas de méta en Mini).
   MetaLeague _board = MetaLeague.great;
 
-  /// Propositions déjà calculées, par méta et ligue (les duels sont
+  /// Pokémon imposés (clés [TeamCandidate.key]), par ligue.
+  final Map<MetaLeague, List<String>> _imposed = <MetaLeague, List<String>>{};
+
+  /// Candidats et adversaires déjà préparés, par méta et ligue.
+  final Map<String, List<TeamCandidate>> _candidates =
+      <String, List<TeamCandidate>>{};
+  final Map<String, List<Fighter?>> _fighters = <String, List<Fighter?>>{};
+
+  /// Propositions déjà calculées, par méta, ligue et imposés (les duels sont
   /// coûteux).
   final Map<String, List<TeamProposal>> _cache = <String, List<TeamProposal>>{};
 
-  List<TeamProposal> _proposals(MetaSnapshot data, MetaLeague metaLeague) {
-    return _cache.putIfAbsent('${data.updated}|${metaLeague.key}', () {
-      final opponents = data.leagues[metaLeague] ?? const <MetaEntry>[];
-      final foes = opponents.take(50).toList();
-      final league = metaLeague.league;
-      return bestTeams(
-        teamCandidates(
+  List<TeamCandidate> _candidatesOf(MetaSnapshot data, MetaLeague board) =>
+      _candidates.putIfAbsent(
+        '${data.updated}|${board.key}',
+        () => teamCandidates(
           widget.rows,
-          league,
+          board.league,
           data,
           moves: widget.moves,
-          board: metaLeague,
+          board: board,
           repository: widget.repository,
         ),
-        foes,
-        opponentFighters: <Fighter?>[
+      );
+
+  /// Imposés de [board] encore présents dans [candidates].
+  List<TeamCandidate> _imposedOf(
+    MetaLeague board,
+    List<TeamCandidate> candidates,
+  ) {
+    final keys = _imposed[board] ?? const <String>[];
+    return <TeamCandidate>[
+      for (final k in keys)
+        for (final c in candidates)
+          if (c.key == k) c,
+    ];
+  }
+
+  List<TeamProposal> _proposals(
+    MetaSnapshot data,
+    MetaLeague board,
+    List<TeamCandidate> candidates,
+    List<TeamCandidate> imposed,
+  ) {
+    final keys = <String>[for (final c in imposed) c.key];
+    return _cache.putIfAbsent(
+        '${data.updated}|${board.key}|${keys.join(',')}', () {
+      final opponents = data.leagues[board] ?? const <MetaEntry>[];
+      final foes = opponents.take(50).toList();
+      final fighters = _fighters.putIfAbsent(
+        '${data.updated}|${board.key}',
+        () => <Fighter?>[
           for (final o in foes)
-            metaFighter(o, league, widget.repository, widget.moves),
+            metaFighter(o, board.league, widget.repository, widget.moves),
         ],
       );
+      return bestTeams(
+        candidates,
+        foes,
+        opponentFighters: fighters,
+        imposed: keys.toSet(),
+      );
+    });
+  }
+
+  Future<void> _addImposed(
+    List<TeamCandidate> candidates,
+    List<TeamCandidate> imposed,
+  ) async {
+    final available = <TeamCandidate>[
+      for (final c in candidates)
+        if (!imposed.any(
+          (i) => i.species == c.species || i.id == c.id,
+        ))
+          c,
+    ]..sort((a, b) {
+        final byName =
+            normalizeName(a.species).compareTo(normalizeName(b.species));
+        if (byName != 0) return byName;
+        if (a.shadow != b.shadow) return a.shadow ? 1 : -1;
+        return a.ivRank.compareTo(b.ivRank);
+      });
+    final key = await showDialog<String>(
+      context: context,
+      builder: (context) => _ImposePicker(candidates: available),
+    );
+    if (key == null || !mounted) return;
+    setState(() {
+      _imposed[_board] = <String>[
+        for (final c in imposed) c.key,
+        key,
+      ];
+    });
+  }
+
+  void _removeImposed(List<TeamCandidate> imposed, TeamCandidate gone) {
+    setState(() {
+      _imposed[_board] = <String>[
+        for (final c in imposed)
+          if (c.key != gone.key) c.key,
+      ];
     });
   }
 
@@ -93,9 +176,14 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
       listenable: widget.meta,
       builder: (context, _) {
         final data = widget.meta.data;
+        final candidates = data == null
+            ? const <TeamCandidate>[]
+            : _candidatesOf(data, _board);
+        final imposed = _imposedOf(_board, candidates);
         final proposals = data == null
             ? const <TeamProposal>[]
-            : _proposals(data, _board);
+            : _proposals(data, _board, candidates, imposed);
+        final imposedKeys = <String>{for (final c in imposed) c.key};
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,6 +213,39 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
                 ],
               ),
             ),
+            if (candidates.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: <Widget>[
+                    for (final c in imposed)
+                      InputChip(
+                        key: ValueKey<String>('best-imposed-${c.key}'),
+                        avatar: const Icon(Icons.push_pin, size: 18),
+                        label: Text(
+                          '${_displayName(c)} · IV n° '
+                          '${formatGrouped(c.ivRank)}',
+                        ),
+                        deleteIcon: const Icon(Icons.close, size: 18),
+                        deleteButtonTooltipMessage: 'Ne plus imposer',
+                        onDeleted: () => _removeImposed(imposed, c),
+                      ),
+                    if (imposed.length < maxImposed)
+                      ActionChip(
+                        key: const ValueKey<String>('best-impose-add'),
+                        avatar: const Icon(Icons.push_pin_outlined, size: 18),
+                        label: Text(
+                          imposed.isEmpty
+                              ? 'Imposer un Pokémon'
+                              : 'En imposer un autre',
+                        ),
+                        onPressed: () => _addImposed(candidates, imposed),
+                      ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 8),
             if (data == null)
               const _Message('La méta PvPoke n\'est pas encore chargée.')
@@ -139,8 +260,11 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
                   shrinkWrap: true,
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   itemCount: proposals.length,
-                  itemBuilder: (context, i) =>
-                      _ProposalCard(index: i, proposal: proposals[i]),
+                  itemBuilder: (context, i) => _ProposalCard(
+                    index: i,
+                    proposal: proposals[i],
+                    imposed: imposedKeys,
+                  ),
                 ),
               ),
           ],
@@ -163,10 +287,17 @@ class _Message extends StatelessWidget {
 }
 
 class _ProposalCard extends StatelessWidget {
-  const _ProposalCard({required this.index, required this.proposal});
+  const _ProposalCard({
+    required this.index,
+    required this.proposal,
+    required this.imposed,
+  });
 
   final int index;
   final TeamProposal proposal;
+
+  /// Clés des Pokémon imposés, marqués d'une épingle.
+  final Set<String> imposed;
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +322,8 @@ class _ProposalCard extends StatelessWidget {
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
-            for (final m in p.members) _MemberLine(member: m),
+            for (final m in p.members)
+              _MemberLine(member: m, imposed: imposed.contains(m.key)),
             if (threats.isNotEmpty) ...<Widget>[
               const SizedBox(height: 6),
               Text(
@@ -215,9 +347,12 @@ class _ProposalCard extends StatelessWidget {
 }
 
 class _MemberLine extends StatelessWidget {
-  const _MemberLine({required this.member});
+  const _MemberLine({required this.member, this.imposed = false});
 
   final TeamCandidate member;
+
+  /// Vrai si ce Pokémon est imposé.
+  final bool imposed;
 
   @override
   Widget build(BuildContext context) {
@@ -234,9 +369,17 @@ class _MemberLine extends StatelessWidget {
               child: TypeBadge(t, size: 24),
             ),
           const SizedBox(width: 4),
+          if (imposed)
+            const Padding(
+              padding: EdgeInsetsDirectional.only(end: 4),
+              child: Tooltip(
+                message: 'Imposé',
+                child: Icon(Icons.push_pin, size: 16),
+              ),
+            ),
           Expanded(
             child: Text(
-              m.shadow ? '${m.species} (Obscur)' : m.species,
+              _displayName(m),
               style: theme.textTheme.bodyMedium
                   ?.copyWith(fontWeight: FontWeight.w600),
             ),
@@ -248,6 +391,99 @@ class _MemberLine extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Nom affiché d'un candidat, avec « (Obscur) ».
+String _displayName(TeamCandidate c) =>
+    c.shadow ? '${c.species} (Obscur)' : c.species;
+
+/// Choix d'un Pokémon à imposer parmi [candidates], avec recherche par nom ;
+/// renvoie sa clé.
+class _ImposePicker extends StatefulWidget {
+  const _ImposePicker({required this.candidates});
+
+  final List<TeamCandidate> candidates;
+
+  @override
+  State<_ImposePicker> createState() => _ImposePickerState();
+}
+
+class _ImposePickerState extends State<_ImposePicker> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final q = normalizeName(_query.trim());
+    final shown = <TeamCandidate>[
+      for (final c in widget.candidates)
+        if (q.isEmpty || normalizeName(c.species).contains(q)) c,
+    ];
+    return AlertDialog(
+      title: const Text('Imposer un Pokémon'),
+      contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            SearchField(
+              label: 'Rechercher un Pokémon',
+              dense: true,
+              onChanged: (v) => setState(() => _query = v),
+            ),
+            const SizedBox(height: 8),
+            Flexible(
+              child: shown.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        'Aucun Pokémon de la ligue ne correspond.',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    )
+                  : ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: shown.length,
+                      itemBuilder: (context, i) {
+                        final c = shown[i];
+                        final rank = c.metaRank;
+                        return ListTile(
+                          key: ValueKey<String>('best-impose-pick-${c.key}'),
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          leading: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              for (final t in c.types)
+                                Padding(
+                                  padding:
+                                      const EdgeInsetsDirectional.only(end: 2),
+                                  child: TypeBadge(t, size: 22),
+                                ),
+                            ],
+                          ),
+                          title: Text(_displayName(c)),
+                          subtitle: Text(
+                            '${rank == null ? 'Hors méta' : 'Méta n° $rank'}'
+                            ' · IV n° ${formatGrouped(c.ivRank)}',
+                          ),
+                          onTap: () => Navigator.of(context).pop(c.key),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Annuler'),
+        ),
+      ],
     );
   }
 }

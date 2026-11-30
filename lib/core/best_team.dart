@@ -31,6 +31,10 @@ class TeamCandidate {
   /// Identifiant de l'entrée de collection.
   final String id;
 
+  /// Clé unique du candidat : entrée et forme jouée (une entrée a un
+  /// candidat par forme méga cochée).
+  String get key => '$id|$species';
+
   /// Nom de l'espèce.
   final String species;
 
@@ -132,19 +136,40 @@ const int _poolSize = 40;
 /// le meilleur rang d'IV est gardé. Liste vide s'il y a moins de trois
 /// espèces. [opponentFighters] (même ordre que [opponents]) permet les duels
 /// estimés contre les adversaires connus.
+///
+/// [imposed] (clés [TeamCandidate.key], deux au plus en pratique) : chaque
+/// équipe proposée les contient tous, même s'ils ne couvrent rien ou ont un
+/// moins bon rang d'IV qu'un doublon. Une clé inconnue est ignorée ; deux
+/// imposés incompatibles (même espèce, même Pokémon) ou plus de trois
+/// donnent une liste vide.
 List<TeamProposal> bestTeams(
   List<TeamCandidate> candidates,
   List<MetaEntry> opponents, {
   int top = 50,
   int count = 3,
   List<Fighter?>? opponentFighters,
+  Set<String> imposed = const <String>{},
 }) {
   final foes = opponents.take(top).toList();
   final n = foes.length;
   final weights = <double>[for (var i = 0; i < n; i++) 2 - i / n];
   final totalWeight = weights.fold<double>(0, (a, b) => a + b);
 
-  // Un seul exemplaire par espèce et état obscur : le meilleur rang d'IV.
+  // Imposés présents, compatibles entre eux et pas plus de trois.
+  final forced = <TeamCandidate>[
+    for (final c in candidates)
+      if (imposed.contains(c.key)) c,
+  ];
+  if (forced.length > 3) return const <TeamProposal>[];
+  for (var i = 0; i < forced.length; i++) {
+    for (var j = i + 1; j < forced.length; j++) {
+      if (_clash(forced[i], forced[j])) return const <TeamProposal>[];
+    }
+  }
+  bool isForced(TeamCandidate c) => imposed.contains(c.key);
+
+  // Un seul exemplaire par espèce et état obscur : le meilleur rang d'IV,
+  // sauf si un autre exemplaire est imposé.
   final best = <String, TeamCandidate>{};
   final order = <String>[];
   for (final c in candidates) {
@@ -153,11 +178,17 @@ List<TeamProposal> bestTeams(
     if (kept == null) {
       order.add(key);
       best[key] = c;
-    } else if (c.ivRank < kept.ivRank) {
+    } else if (isForced(kept)) {
+      continue;
+    } else if (isForced(c) || c.ivRank < kept.ivRank) {
       best[key] = c;
     }
   }
   final unique = <TeamCandidate>[for (final k in order) best[k]!];
+  final mustHave = <int>[
+    for (var i = 0; i < unique.length; i++)
+      if (isForced(unique[i])) i,
+  ];
 
   final masks = <List<bool>>[
     for (final c in unique)
@@ -187,6 +218,10 @@ List<TeamProposal> bestTeams(
       return byWeight != 0 ? byWeight : a.compareTo(b);
     });
   if (pool.length > _poolSize) pool.removeRange(_poolSize, pool.length);
+  // Les imposés restent, même s'ils ne couvrent rien.
+  for (final i in mustHave) {
+    if (!pool.contains(i)) pool.add(i);
+  }
   pool.sort();
 
   final scored = <_Scored>[];
@@ -197,6 +232,7 @@ List<TeamProposal> bestTeams(
         final idx = <int>[pool[x], pool[y], pool[z]];
         final team = <TeamCandidate>[for (final i in idx) unique[i]];
         if (_clash(team[2], team[0]) || _clash(team[2], team[1])) continue;
+        if (!mustHave.every(idx.contains)) continue;
         final covered = <bool>[
           for (var i = 0; i < n; i++)
             masks[idx[0]][i] || masks[idx[1]][i] || masks[idx[2]][i],
