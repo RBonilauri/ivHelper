@@ -25,7 +25,11 @@ class MetaActions {
     required this.isOwned,
     required this.ownedRank,
     this.moves,
+    this.openPokemon,
   });
+
+  /// Ouvre la fiche Pokémon de l'espèce nommée, ou `null` (bouton absent).
+  final void Function(BuildContext context, String speciesName)? openPokemon;
 
   /// Recueil des attaques (énergie et effets), s'il est connu.
   final MoveBook? moves;
@@ -436,12 +440,19 @@ class MetaDetailScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(entry.name),
-        actions: const <Widget>[
-          InfoButton(
+        actions: <Widget>[
+          if (actions.openPokemon case final open?)
+            IconButton(
+              key: const ValueKey<String>('meta-open-pokemon'),
+              tooltip: 'Fiche Pokémon',
+              icon: const Icon(Icons.menu_book_outlined),
+              onPressed: () => open(context, entry.species ?? entry.name),
+            ),
+          const InfoButton(
             'Source : classement général PvPoke (pvpoke.com).',
             key: ValueKey<String>('info-meta-source'),
           ),
-          SizedBox(width: 8),
+          const SizedBox(width: 8),
         ],
       ),
       body: SafeArea(

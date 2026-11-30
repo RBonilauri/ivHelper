@@ -221,6 +221,23 @@ public class IvhelperCapturePlugin
                 result.success(pendingAction);
                 pendingAction = null;
                 break;
+            case "openApp":
+                // Depuis la pastille (moteur sans activité) : ouvre l'appli
+                // avec une demande, lue par « takeLaunchAction » (fiche
+                // Pokémon : « pokemon:<nom> »). La permission de
+                // superposition autorise ce lancement en arrière-plan.
+                final String action = call.argument("action");
+                final Intent launch = context.getPackageManager()
+                        .getLaunchIntentForPackage(context.getPackageName());
+                if (launch == null || action == null) {
+                    result.success(false);
+                    return;
+                }
+                launch.putExtra(EXTRA_ACTION, action);
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(launch);
+                result.success(true);
+                break;
             case "moveToBack":
                 if (activity != null) {
                     activity.moveTaskToBack(true);

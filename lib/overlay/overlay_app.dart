@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/collection.dart';
@@ -177,6 +179,12 @@ class _OverlayHomeState extends State<OverlayHome> {
     _species = species;
     _family = family ?? widget.repository.familyOf(species);
     _selected = species;
+  }
+
+  /// Repasse en pastille et ouvre la fiche de [species] dans l'appli.
+  Future<void> _openInApp(Species species) async {
+    await widget.window.openInApp(species.nameFr);
+    if (mounted) setState(() => _mode = _Mode.bubble);
   }
 
   Future<void> _close() async {
@@ -447,6 +455,13 @@ class _OverlayHomeState extends State<OverlayHome> {
                       label: Text('Copier $nickname'),
                     );
                   },
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const ValueKey<String>('overlay-open-pokemon'),
+                  onPressed: () => unawaited(_openInApp(_selected!)),
+                  icon: const Icon(Icons.menu_book_outlined),
+                  label: Text('Fiche ${_selected!.nameFr} dans l\'appli'),
                 ),
               ],
             ],

@@ -106,6 +106,10 @@ class CollectionDetailScreen extends StatelessWidget {
           onFavorite: () => collection.toggleFavorite(row.entry.id),
           meta: _metaButton(context, row.entry),
           metaRank: _metaRank(row.entry),
+          onPokemon: switch (metaLink?.actions.openPokemon) {
+            final open? => () => open(context, row.species.nameFr),
+            null => null,
+          },
         );
       },
     );
@@ -187,6 +191,7 @@ class _Detail extends StatelessWidget {
     required this.onOpen,
     required this.onDelete,
     required this.onFavorite,
+    this.onPokemon,
     this.meta,
     this.metaRank,
   });
@@ -206,6 +211,9 @@ class _Detail extends StatelessWidget {
   /// Bouton vers la fiche méta, ou `null`.
   final Widget? meta;
 
+  /// Ouvre la fiche Pokémon de l'espèce, ou `null` (bouton absent).
+  final VoidCallback? onPokemon;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -215,6 +223,13 @@ class _Detail extends StatelessWidget {
       appBar: AppBar(
         title: Text(row.species.nameFr),
         actions: <Widget>[
+          if (onPokemon != null)
+            IconButton(
+              key: const ValueKey<String>('detail-open-pokemon'),
+              tooltip: 'Fiche Pokémon',
+              icon: const Icon(Icons.menu_book_outlined),
+              onPressed: onPokemon,
+            ),
           IconButton(
             tooltip: e.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
             icon: Icon(

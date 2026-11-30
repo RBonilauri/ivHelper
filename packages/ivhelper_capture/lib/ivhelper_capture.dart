@@ -119,4 +119,13 @@ class IvhelperCapture {
 
   /// Passe l'appli en arrière-plan : l'appli précédente (le jeu) revient.
   static Future<void> moveToBack() => _channel.invokeMethod<void>('moveToBack');
+
+  /// Ouvre l'appli avec la demande [action] (par exemple
+  /// « pokemon:Azumarill »), lue ensuite par [takeLaunchAction] ; faux si
+  /// l'appli n'a pas pu être lancée.
+  static Future<bool> openApp(String action) async =>
+      await _channel.invokeMethod<bool>('openApp', <String, Object?>{
+        'action': action,
+      }) ??
+      false;
 }

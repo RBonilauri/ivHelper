@@ -253,6 +253,19 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('fiche Pokémon demandée par la pastille', (tester) async {
+    final actions = FakeLaunchActions(pendingPokemon: 'Flambusard');
+    await _pumpApp(tester, launchActions: actions);
+    await tester.pumpAndSettle();
+    expect(find.text('N° 663'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // Appli déjà ouverte : nouvelle demande.
+    actions.firePokemon('Flambusard (Obscur)');
+    await tester.pumpAndSettle();
+    expect(find.text('N° 663'), findsOneWidget);
+  });
+
   testWidgets('fiche Pokémon : depuis l\'accueil et depuis la fiche méta',
       (tester) async {
     await _pumpApp(tester);

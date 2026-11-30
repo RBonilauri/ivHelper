@@ -22,6 +22,7 @@ import 'collection_screen.dart';
 import 'iv_bar.dart';
 import 'iv_logo.dart';
 import 'meta_screen.dart';
+import 'pokemon_screen.dart';
 import 'result_panel.dart';
 import 'save_pokemon_sheet.dart';
 import 'search_field.dart';
@@ -124,7 +125,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // démarrage ; le bouton du menu reste disponible.
     if (widget.currentBuild > 0) unawaited(_update.check());
     // Raccourci de l'icône ou tuile des réglages rapides : pastille directe.
-    widget.launchActions?.listen(() => unawaited(_quickBubble()));
+    widget.launchActions?.listen(
+      () => unawaited(_quickBubble()),
+      // Bouton « fiche » de la pastille : peut arriver pendant initState, la
+      // fiche s'ouvre donc après la première image.
+      onPokemon: (name) {
+        WidgetsBinding.instance
+          ..addPostFrameCallback((_) {
+            if (mounted) _openPokemonNamed(context, name);
+          })
+          ..scheduleFrame();
+      },
+    );
   }
 
   /// Lance la pastille sans passer par le menu, puis revient à l'appli
@@ -285,6 +297,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             team: _team,
             collection: _collection,
             meta: _meta,
+            openPokemon: _openPokemon,
           ),
         ),
       ),
@@ -373,7 +386,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         checkIvs: _checkIvs,
         addToTeam: (context, entry) => unawaited(_addToTeam(context, entry)),
         moves: widget.moves,
+        openPokemon: _openPokemonNamed,
       );
+
+  /// Ouvre la fiche Pokémon de [species].
+  void _openPokemon(BuildContext context, Species species) {
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PokemonScreen(
+            species: species,
+            repository: widget.repository,
+            moves: widget.moves,
+            meta: _meta,
+            collection: _collection,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Ouvre la fiche Pokémon de l'espèce nommée (« (Obscur) » ignoré).
+  void _openPokemonNamed(BuildContext context, String name) {
+    final species =
+        widget.repository.findByName(name.replaceFirst(' (Obscur)', ''));
+    if (species != null) _openPokemon(context, species);
+  }
 
   /// Attaques recommandées par la méta pour [species] dans [league].
   List<String> _metaMoves(Species species, League league, ShadowState shadow) =>
@@ -698,6 +736,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               '${species.nameFr} · n° ${species.dex}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
+          ),
+          IconButton(
+            key: const ValueKey<String>('open-pokemon'),
+            tooltip: 'Fiche Pokémon',
+            icon: const Icon(Icons.menu_book_outlined),
+            onPressed: () => _openPokemon(context, species),
           ),
           FilledButton.tonalIcon(
             onPressed: () => _save(context),

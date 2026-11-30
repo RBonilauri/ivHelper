@@ -143,6 +143,17 @@ class SpeciesRepository {
           familyId: raw['family'] as String?,
           stage: (raw['stage'] as int?) ?? 0,
           megaOf: raw['mega'] as String?,
+          evolutions: <Evolution>[
+            for (final e in (raw['evolutions'] as List<dynamic>?) ??
+                const <dynamic>[])
+              Evolution.fromJson(e as Map<String, dynamic>),
+          ],
+          megaEnergy: raw['megaEnergy'] as int?,
+          megaEnergyNext: raw['megaEnergyNext'] as int?,
+          megaMove: raw['megaMove'] as String?,
+          thirdMoveDust: raw['thirdMoveDust'] as int?,
+          thirdMoveCandy: raw['thirdMoveCandy'] as int?,
+          buddyDistance: (raw['buddyDistance'] as num?)?.toDouble(),
         ),
     ]);
   }
@@ -176,8 +187,53 @@ class SpeciesRepository {
     return members;
   }
 
-  /// Ligne évolutive de [species], depuis son premier stade.
-  EvolutionNode evolutionLine(Species species) => EvolutionNode(species: species);
+  /// Ligne évolutive de [species], depuis son premier stade, avec les
+  /// méga-évolutions en fin de branche.
+  ///
+  /// Suit les évolutions forme par forme : la ligne de Persian d'Alola
+  /// part de Miaouss d'Alola et ne contient pas Persian. Pour une méga, la
+  /// ligne de son espèce de base.
+  EvolutionNode evolutionLine(Species species) {
+    var root = baseOf(species);
+    final seen = <String>{root.nameFr};
+    while (true) {
+      final parent = _parentOf(root);
+      if (parent == null || !seen.add(parent.nameFr)) break;
+      root = parent;
+    }
+    return _node(root, null, <String>{});
+  }
+
+  /// Espèce exactement nommée [name], ou `null`.
+  Species? _exact(String name) {
+    for (final s in all) {
+      if (s.nameFr == name) return s;
+    }
+    return null;
+  }
+
+  /// Stade précédent de [species] (hors méga), ou `null`.
+  Species? _parentOf(Species species) {
+    for (final s in all) {
+      if (s.isMega) continue;
+      if (s.evolutions.any((e) => e.to == species.nameFr)) return s;
+    }
+    return null;
+  }
+
+  EvolutionNode _node(Species species, Evolution? via, Set<String> seen) {
+    seen.add(species.nameFr);
+    return EvolutionNode(
+      species: species,
+      via: via,
+      children: <EvolutionNode>[
+        for (final e in species.evolutions)
+          if (_exact(e.to) case final next? when !seen.contains(next.nameFr))
+            _node(next, e, seen),
+        for (final m in megasOf(species)) EvolutionNode(species: m),
+      ],
+    );
+  }
 
   /// Méga-évolutions de [species] (vide pour une méga ou une espèce sans
   /// méga).
