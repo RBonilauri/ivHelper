@@ -302,10 +302,13 @@ void main() {
   testWidgets('icône du jeu, normale puis shiny', (tester) async {
     final (collection, meta) = await _setUp(tester);
     await _pump(tester, "Miaouss d'Alola", collection, meta);
-    String url() => (tester
-            .widget<Image>(find.byKey(const ValueKey<String>('pokemon-sprite')))
-            .image as NetworkImage)
-        .url;
+    String url() {
+      final image = tester
+          .widget<Image>(find.byKey(const ValueKey<String>('pokemon-sprite')))
+          .image;
+      final provider = image is ResizeImage ? image.imageProvider : image;
+      return (provider as NetworkImage).url;
+    }
     expect(url(), endsWith('/pm52.fALOLA.icon.png'));
     await tester.tap(find.byKey(const ValueKey<String>('sprite-shiny')));
     await tester.pumpAndSettle();

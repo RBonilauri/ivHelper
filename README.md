@@ -18,6 +18,8 @@ Tu as un Pokémon avec ses IV (Attaque / Défense / PV). Tu veux savoir **où il
 
 ## Fonctionnalités
 
+**Navigation (1.2.9)** : barre d'onglets en bas, **Rang · Collection · Méta · Équipe · Outils** (les onglets gardent leur état ; le retour Android revient à Rang avant de quitter). L'onglet Outils réunit la superposition, les chaînes de recherche, la table des types et les réglages ; le menu (☰ sur Rang) garde les outils, l'affichage, le compte et les mises à jour. Les **icônes des Pokémon** (celles du jeu, téléchargées : il faut Internet) s'affichent partout : accueil, dernières recherches, collection (shiny si coché), méta, équipe, fiches.
+
 ### Écran de rang (accueil)
 
 - **Saisie par nom ou numéro** du Pokédex, avec suggestions (accents et casse ignorés) et croix pour effacer.

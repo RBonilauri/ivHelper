@@ -10,13 +10,13 @@ import '../core/meta.dart';
 import '../core/moves.dart';
 import '../core/poke_type.dart';
 import '../core/species_repository.dart';
-import '../core/sprite.dart';
 import '../state/collection_controller.dart';
 import '../state/meta_controller.dart';
 import 'format.dart';
 import 'info_button.dart';
 import 'move_label.dart';
 import 'move_line.dart';
+import 'pokemon_sprite.dart';
 import 'type_badge.dart';
 import 'type_chart_screen.dart';
 
@@ -347,50 +347,6 @@ class _RubricState extends State<_Rubric> {
   }
 }
 
-/// Icône du jeu de [species] (shiny si demandé et disponible), ou une
-/// Poké Ball grise sans icône ou hors ligne.
-class _Sprite extends StatelessWidget {
-  const _Sprite({
-    required this.species,
-    required this.shiny,
-    required this.size,
-    this.imageKey,
-  });
-
-  final Species species;
-  final bool shiny;
-  final double size;
-  final Key? imageKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final placeholder = SizedBox(
-      width: size,
-      height: size,
-      child: Icon(
-        Icons.catching_pokemon,
-        size: size * 0.5,
-        color: Theme.of(context)
-            .colorScheme
-            .onSurfaceVariant
-            .withValues(alpha: 0.4),
-      ),
-    );
-    final url = spriteUrl(species, shiny: shiny) ?? spriteUrl(species);
-    if (url == null) return placeholder;
-    return Image.network(
-      url,
-      key: imageKey,
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.medium,
-      gaplessPlayback: true,
-      errorBuilder: (_, __, ___) => placeholder,
-    );
-  }
-}
-
 /// Explication du PC max, dans la bulle « i ».
 const String maxCpExplanation =
     'PC maximal avec des IV parfaits 15/15/15 (4★, 100 %) : au niveau 40, '
@@ -453,8 +409,8 @@ class _Header extends StatelessWidget {
                       color: Colors.white.withValues(alpha: dark ? 0.08 : 0.6),
                     ),
                     alignment: Alignment.center,
-                    child: _Sprite(
-                      species: s,
+                    child: PokemonSprite(
+                      s,
                       shiny: shiny,
                       size: 108,
                       imageKey: const ValueKey<String>('pokemon-sprite'),
@@ -867,7 +823,7 @@ class _EvoNode extends StatelessWidget {
                       ? Border.all(color: scheme.primary, width: 2)
                       : null,
                 ),
-                child: _Sprite(species: species, shiny: shiny, size: 50),
+                child: PokemonSprite(species, shiny: shiny, size: 50),
               ),
               const SizedBox(height: 4),
               Text(
@@ -970,7 +926,7 @@ class _MegaChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            _Sprite(species: species, shiny: shiny, size: 40),
+            PokemonSprite(species, shiny: shiny, size: 40),
             const SizedBox(width: 6),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,

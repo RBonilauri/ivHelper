@@ -17,6 +17,7 @@ import 'collection_widgets.dart';
 import 'format.dart';
 import 'move_label.dart';
 import 'pokemon_screen.dart';
+import 'pokemon_sprite.dart';
 import 'best_team_sheet.dart';
 import 'search_field.dart';
 import 'type_badge.dart';
@@ -185,6 +186,8 @@ class _SlotCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
+                PokemonSprite(species, size: 44),
+                const SizedBox(width: 8),
                 Text('Pokémon ${index + 1}', style: theme.textTheme.titleMedium),
                 const Spacer(),
                 if (species != null) ...<Widget>[

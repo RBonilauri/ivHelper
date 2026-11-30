@@ -7,6 +7,7 @@ import 'collection_detail_screen.dart';
 import 'collection_widgets.dart';
 import 'format.dart';
 import 'move_filter.dart';
+import 'pokemon_sprite.dart';
 import 'save_pokemon_sheet.dart';
 import 'search_field.dart';
 import 'type_badge.dart';
@@ -506,14 +507,15 @@ class _ListTile extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
           child: Row(
             children: <Widget>[
-              Column(
-                children: <Widget>[
-                  for (final t in row.species.types)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: TypeBadge(t, size: 30),
-                    ),
-                ],
+              Container(
+                width: 60,
+                height: 60,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: theme.colorScheme.surface.withValues(alpha: 0.7),
+                ),
+                child: PokemonSprite(row.species, size: 52, shiny: e.shiny),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -522,12 +524,19 @@ class _ListTile extends StatelessWidget {
                   children: <Widget>[
                     Row(
                       children: <Widget>[
-                        Expanded(
+                        Flexible(
                           child: Text(
                             row.species.nameFr,
-                            style: theme.textTheme.titleSmall,
+                            style: theme.textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
+                        for (final t in row.species.types)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 4),
+                            child: TypeBadge(t, size: 20),
+                          ),
+                        const Spacer(),
                         if (e.favorite) const FavoriteHeart(size: 18),
                       ],
                     ),
@@ -613,7 +622,9 @@ class _GridTile extends StatelessWidget {
                   ],
                 ],
               ),
-              const SizedBox(height: 4),
+              Center(
+                child: PokemonSprite(row.species, size: 56, shiny: e.shiny),
+              ),
               Text(
                 row.species.nameFr,
                 style: theme.textTheme.labelLarge?.copyWith(

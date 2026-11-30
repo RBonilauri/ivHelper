@@ -5,16 +5,14 @@ import '../settings/settings_controller.dart';
 import '../state/update_controller.dart';
 import 'iv_logo.dart';
 
-/// Barre latérale des réglages : mode d'affichage et taille de police.
+/// Barre latérale : outils, réglages (affichage, police), compte et mises à
+/// jour. Collection, méta et équipe sont dans la barre d'onglets.
 class SettingsDrawer extends StatelessWidget {
   /// Crée la barre latérale pour [settings].
   const SettingsDrawer({
     super.key,
     required this.settings,
-    required this.onOpenTeam,
     required this.onOpenTypes,
-    required this.onOpenMeta,
-    required this.onOpenCollection,
     required this.update,
     required this.onStartOverlay,
     required this.onOpenSearch,
@@ -41,17 +39,8 @@ class SettingsDrawer extends StatelessWidget {
   /// Mise à jour de l'app.
   final UpdateController update;
 
-  /// Ouvre la collection.
-  final VoidCallback onOpenCollection;
-
-  /// Ouvre l'onglet Méta.
-  final VoidCallback onOpenMeta;
-
   /// Réglages modifiés par la barre latérale.
   final SettingsController settings;
-
-  /// Ouvre le team builder.
-  final VoidCallback onOpenTeam;
 
   /// Ouvre la table des types.
   final VoidCallback onOpenTypes;
@@ -74,36 +63,8 @@ class SettingsDrawer extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.collections_bookmark),
-                title: const Text('Ma collection'),
-                subtitle: const Text('Tes Pokémon enregistrés, filtres et tri'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  onOpenCollection();
-                },
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.emoji_events),
-                title: const Text('Méta'),
-                subtitle: const Text('Top PvPoke en Super, Hyper et Master'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  onOpenMeta();
-                },
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.groups),
-                title: const Text('Team builder'),
-                subtitle: const Text('3 Pokémon, attaques, forces et faiblesses'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  onOpenTeam();
-                },
-              ),
+              Text('Outils', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 4),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.grid_view),

@@ -215,8 +215,9 @@ class SpeciesRepository {
     return _node(root, null, <String>{});
   }
 
-  /// Espèce exactement nommée [name], ou `null`.
-  Species? _exact(String name) {
+  /// Espèce exactement nommée [name] (sans tolérance aux fautes), ou
+  /// `null`.
+  Species? exact(String name) {
     for (final s in all) {
       if (s.nameFr == name) return s;
     }
@@ -239,7 +240,7 @@ class SpeciesRepository {
       via: via,
       children: <EvolutionNode>[
         for (final e in species.evolutions)
-          if (_exact(e.to) case final next? when !seen.contains(next.nameFr))
+          if (exact(e.to) case final next? when !seen.contains(next.nameFr))
             _node(next, e, seen),
         for (final m in megasOf(species)) EvolutionNode(species: m),
       ],
