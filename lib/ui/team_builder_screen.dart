@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/best_team.dart';
 import '../core/collection.dart';
+import '../core/duel.dart';
+import '../core/meta.dart';
 import '../core/moves.dart';
 import '../core/poke_type.dart';
 import '../core/species_repository.dart';
+import '../core/team_threats.dart';
 import '../state/collection_controller.dart';
 import '../state/meta_controller.dart';
 import '../state/team_controller.dart';
@@ -20,6 +23,21 @@ import 'info_button.dart';
 
 const Color _good = Color(0xFF2EAD74);
 const Color _bad = Color(0xFFE5484D);
+
+/// Explication des « Pires adversaires », dans la bulle « i ».
+const String threatsExplanation =
+    'Les adversaires du top 50 de la méta PvPoke de la ligue choisie qui '
+    'battent le plus de membres de ton équipe (au moins deux, ou ton seul '
+    'Pokémon). Duel estimé tour par tour, avec 0, 1 et 2 boucliers : '
+    'l\'adversaire bat ton Pokémon s\'il gagne au moins deux fois sur '
+    'trois. Ton Pokémon a les attaques choisies (sinon celles de la méta) '
+    'et, s\'il vient de ta collection, ses IV ; sinon les meilleurs IV de '
+    'la ligue. Sans attaques connues : matchs PvPoke, puis types. Ligue par '
+    'défaut : celle de tes Pokémon importés, en version méga si l\'équipe '
+    'a une méga.';
+
+/// Nombre de pires adversaires affichés.
+const int _threatsShown = 8;
 
 /// Team builder : trois Pokémon, leurs attaques, et l'analyse des types.
 class TeamBuilderScreen extends StatelessWidget {
@@ -75,7 +93,7 @@ class TeamBuilderScreen extends StatelessWidget {
                 _SlotCard(team: team, collection: collection, index: i),
                 const SizedBox(height: 12),
               ],
-              _SummaryCard(team: team),
+              _SummaryCard(team: team, collection: collection, meta: meta),
             ],
           ),
         ),
@@ -415,9 +433,17 @@ class _MovePicker extends StatelessWidget {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.team});
+  const _SummaryCard({
+    required this.team,
+    required this.collection,
+    required this.meta,
+  });
 
   final TeamController team;
+  final CollectionController collection;
+
+  /// Méta PvPoke, pour les pires adversaires (rubrique absente si `null`).
+  final MetaController? meta;
 
   @override
   Widget build(BuildContext context) {
@@ -520,6 +546,12 @@ class _SummaryCard extends StatelessWidget {
                 for (final t in summary.uncovered) TypeChip(t),
               ],
             ),
+            if (meta case final meta?)
+              _ThreatsSection(
+                team: team,
+                collection: collection,
+                meta: meta,
+              ),
           ],
         ),
       ),
@@ -591,12 +623,17 @@ class _ChipLine extends StatefulWidget {
     required this.children,
     this.empty = 'Aucun',
     this.collapsible = false,
+    this.count,
   });
 
   final String label;
   final Color color;
   final List<Widget> children;
   final String empty;
+
+  /// Nombre affiché quand la rubrique est repliée (sinon le nombre
+  /// d'éléments).
+  final int? count;
 
   /// Vrai pour une rubrique repliable d'un appui (ouverte par défaut).
   final bool collapsible;
@@ -623,7 +660,7 @@ class _ChipLineState extends State<_ChipLine> {
         if (widget.collapsible) ...<Widget>[
           if (!_open)
             Text(
-              '${widget.children.length}',
+              '${widget.count ?? widget.children.length}',
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
@@ -754,6 +791,242 @@ class _ImportSheet extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Rubrique « Pires adversaires » du bilan : choix de la ligue et
+/// adversaires de la méta qui battent le plus de membres de l'équipe.
+class _ThreatsSection extends StatefulWidget {
+  const _ThreatsSection({
+    required this.team,
+    required this.collection,
+    required this.meta,
+  });
+
+  final TeamController team;
+  final CollectionController collection;
+  final MetaController meta;
+
+  @override
+  State<_ThreatsSection> createState() => _ThreatsSectionState();
+}
+
+class _ThreatsSectionState extends State<_ThreatsSection> {
+  /// Ligue choisie, ou `null` pour celle par défaut.
+  MetaLeague? _picked;
+
+  /// Adversaires prêts pour les duels, par méta et ligue (coûteux).
+  final Map<String, List<Fighter?>> _fighters = <String, List<Fighter?>>{};
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(widget.meta.ensureLoaded());
+  }
+
+  /// Ligue des Pokémon importés s'ils en ont tous la même (sinon Super),
+  /// en version méga si l'équipe a une méga.
+  MetaLeague _defaultBoard(List<TeamSlot> slots) {
+    MetaLeague? tagged;
+    var same = true;
+    for (final s in slots) {
+      final id = s.collectionId;
+      if (id == null) continue;
+      final league = widget.collection.rowOf(id)?.entry.league;
+      final board = league == null ? null : metaLeagueOf(league);
+      if (board == null) continue;
+      if (tagged == null) {
+        tagged = board;
+      } else if (tagged != board) {
+        same = false;
+      }
+    }
+    final board = same && tagged != null ? tagged : MetaLeague.great;
+    final hasMega = slots.any((s) => s.species?.isMega ?? false);
+    return hasMega ? board.mega : board;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.meta,
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        final slots = <TeamSlot>[
+          for (final s in widget.team.slots)
+            if (s.species != null) s,
+        ];
+        final board = _picked ?? _defaultBoard(slots);
+        final data = widget.meta.data;
+        final foes = data == null
+            ? const <MetaEntry>[]
+            : (data.leagues[board] ?? const <MetaEntry>[]).take(50).toList();
+        final collection = widget.collection;
+        final members = data == null
+            ? const <TeamCandidate>[]
+            : <TeamCandidate>[
+                for (final s in slots)
+                  _member(s, board, data, collection),
+              ];
+        final threats = data == null || foes.isEmpty
+            ? const <TeamThreat>[]
+            : teamThreats(
+                members,
+                foes,
+                opponentFighters: _fighters.putIfAbsent(
+                  '${data.updated}|${board.key}',
+                  () => <Fighter?>[
+                    for (final o in foes)
+                      metaFighter(
+                        o,
+                        board.league,
+                        collection.repository,
+                        collection.moves,
+                      ),
+                  ],
+                ),
+              );
+        final String? message;
+        if (data == null) {
+          message = 'La méta PvPoke n\'est pas encore chargée.';
+        } else if (foes.isEmpty) {
+          message = 'Pas de méta pour cette ligue.';
+        } else if (threats.isEmpty) {
+          message = members.length == 1
+              ? 'Aucun adversaire du top 50 ne bat ton Pokémon.'
+              : 'Aucun adversaire du top 50 ne bat deux de tes Pokémon.';
+        } else {
+          message = null;
+        }
+        return _ChipLine(
+          collapsible: true,
+          label: 'Pires adversaires (top 50 ${board.label})',
+          color: _bad,
+          count: threats.length,
+          children: <Widget>[
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  for (final l in MetaLeague.values)
+                    ChoiceChip(
+                      key: ValueKey<String>('threat-league-${l.key}'),
+                      visualDensity: VisualDensity.compact,
+                      avatar:
+                          l.isMega ? const Icon(Icons.bolt, size: 16) : null,
+                      label: Text(l.label),
+                      selected: l == board,
+                      onSelected: (_) => setState(() => _picked = l),
+                    ),
+                  const InfoButton(
+                    threatsExplanation,
+                    key: ValueKey<String>('info-threats'),
+                  ),
+                ],
+              ),
+            ),
+            if (message != null)
+              SizedBox(
+                width: double.infinity,
+                child: Text(message, style: theme.textTheme.bodySmall),
+              ),
+            for (var i = 0; i < threats.length && i < _threatsShown; i++)
+              SizedBox(
+                width: double.infinity,
+                child: _ThreatRow(
+                  key: ValueKey<String>('threat-$i'),
+                  threat: threats[i],
+                  members: members,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  static TeamCandidate _member(
+    TeamSlot slot,
+    MetaLeague board,
+    MetaSnapshot data,
+    CollectionController collection,
+  ) {
+    final id = slot.collectionId;
+    final entry = id == null ? null : collection.rowOf(id)?.entry;
+    return threatMember(
+      slot.species!,
+      board,
+      data,
+      collection.moves,
+      chosen: slot.moves,
+      iv: entry?.iv,
+      maxLevel: entry?.maxLevel ?? 50,
+      shadow: entry?.shadow == ShadowState.shadow,
+    );
+  }
+}
+
+class _ThreatRow extends StatelessWidget {
+  const _ThreatRow({
+    super.key,
+    required this.threat,
+    required this.members,
+  });
+
+  final TeamThreat threat;
+  final List<TeamCandidate> members;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final o = threat.opponent;
+    final names = <String>[
+      for (final i in threat.beaten) members[i].species,
+    ].join(', ');
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: <Widget>[
+          for (final t in o.types)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 4),
+              child: TypeBadge(t, size: 22),
+            ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  o.name,
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  'Méta n° ${o.rank} · bat $names',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '${threat.beaten.length}/${members.length}',
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: _bad,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

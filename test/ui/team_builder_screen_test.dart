@@ -254,4 +254,62 @@ void main() {
       contains('Tortank'),
     );
   });
+
+  testWidgets('Bilan : pires adversaires de l\'équipe, par ligue',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 5000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemorySettingsStore();
+    final collection = CollectionController(
+      repository: _repository,
+      moves: _moves,
+      store: store,
+    );
+    final team =
+        TeamController(repository: _repository, moves: _moves, store: store);
+    final meta = MetaController(
+      source: FakeMetaSource(local: _metaJson),
+      store: store,
+    );
+    await tester.runAsync(meta.ensureLoaded);
+    team.setSpecies(0, _repository.findByName('Tortank'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeamBuilderScreen(team: team, collection: collection, meta: meta),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Pires adversaires (top 50 Super)'), findsOneWidget);
+    // Seul Ptéra (Plante) bat Tortank sans craindre l'Eau.
+    final first = find.byKey(const ValueKey<String>('threat-0'));
+    expect(
+      find.descendant(of: first, matching: find.text('Ptéra')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: first, matching: find.text('1/1')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: first, matching: find.text('Méta n° 2 · bat Tortank')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('threat-1')), findsNothing);
+
+    // Simiabraz (Feu) bat Ptéra : plus personne ne bat les deux.
+    team.setSpecies(1, _repository.findByName('Simiabraz'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('threat-0')), findsNothing);
+    expect(
+      find.text('Aucun adversaire du top 50 ne bat deux de tes Pokémon.'),
+      findsOneWidget,
+    );
+
+    // Autre ligue : pas de méta Hyper dans ces données.
+    await tester.tap(find.byKey(const ValueKey<String>('threat-league-ultra')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pires adversaires (top 50 Hyper)'), findsOneWidget);
+    expect(find.text('Pas de méta pour cette ligue.'), findsOneWidget);
+  });
 }
