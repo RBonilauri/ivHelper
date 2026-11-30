@@ -175,11 +175,37 @@ class MetaSnapshot {
 
   /// Rang de [name] dans tout le classement de la ligue [leagueKey], ou
   /// `null`.
-  int? fullRankOf(String name, String leagueKey) => null;
+  ///
+  /// Sans classement complet (ancienne méta), rang dans le top de la ligue.
+  int? fullRankOf(String name, String leagueKey) {
+    final names = order[leagueKey];
+    if (names != null) {
+      final index = (_indexes[this] ??= <String, Map<String, int>>{})
+          .putIfAbsent(leagueKey, () {
+        final map = <String, int>{};
+        for (var i = 0; i < names.length; i++) {
+          map.putIfAbsent(names[i], () => i + 1);
+        }
+        return map;
+      });
+      return index[name];
+    }
+    for (final league in MetaLeague.values) {
+      if (league.key != leagueKey) continue;
+      for (final e in leagues[league] ?? const <MetaEntry>[]) {
+        if (e.name == name) return e.rank;
+      }
+    }
+    return null;
+  }
 
   /// Nombre de Pokémon de tout le classement de [leagueKey], ou `null` sans
   /// classement complet.
-  int? rankedCount(String leagueKey) => null;
+  int? rankedCount(String leagueKey) => order[leagueKey]?.length;
+
+  /// Index nom → rang de chaque classement complet, calculé à la demande.
+  static final Expando<Map<String, Map<String, int>>> _indexes =
+      Expando<Map<String, Map<String, int>>>('classements');
 
   /// Lit `meta.json` produit par `tool/build_meta.py`.
   ///
@@ -188,8 +214,14 @@ class MetaSnapshot {
     try {
       final root = jsonDecode(source) as Map<String, dynamic>;
       final leaguesRaw = root['leagues'] as Map<String, dynamic>;
+      final orderRaw = root['order'] as Map<String, dynamic>?;
       return MetaSnapshot(
         updated: root['updated'] as String,
+        order: <String, List<String>>{
+          if (orderRaw != null)
+            for (final MapEntry(:key, :value) in orderRaw.entries)
+              key: <String>[for (final n in value as List<dynamic>) n as String],
+        },
         leagues: <MetaLeague, List<MetaEntry>>{
           for (final league in MetaLeague.values)
             league: <MetaEntry>[
