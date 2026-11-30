@@ -31,13 +31,19 @@ jobs:
           for f in pokemon_species_names moves move_names; do
             curl -sSfLO "$A/$f.csv"
           done
+          # Données du jeu (PokeMiners) : coûts d'évolution, objets, énergie
+          # méga. Facultatives : sans elles, la ligne évolutive reste sans coûts.
+          curl -sSfL -o game_master.json \
+            https://raw.githubusercontent.com/PokeMiners/game_masters/master/latest/latest.json \
+            || rm -f game_master.json
       - name: Générer la méta
         run: python3 tool/build_meta.py /tmp/src assets/meta.json
       - name: Générer les espèces et les attaques
         run: |
           python3 tool/build_species.py /tmp/src/gamemaster.json \
             /tmp/src/pokemon_species_names.csv /tmp/src/moves.csv \
-            /tmp/src/move_names.csv assets/species.json assets/moves.json
+            /tmp/src/move_names.csv assets/species.json assets/moves.json \
+            $( [ -s /tmp/src/game_master.json ] && echo /tmp/src/game_master.json )
           if ! git diff --quiet assets/species.json assets/moves.json; then
             printf '{"updated":"%s"}\n' "$(date +%F)" > assets/game_data_version.json
           fi

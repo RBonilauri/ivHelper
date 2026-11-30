@@ -1,0 +1,389 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ivhelper/core/collection.dart';
+import 'package:ivhelper/core/league.dart';
+import 'package:ivhelper/core/moves.dart';
+import 'package:ivhelper/core/poke_type.dart';
+import 'package:ivhelper/core/species_repository.dart';
+import 'package:ivhelper/core/stats.dart';
+import 'package:ivhelper/settings/settings_controller.dart';
+import 'package:ivhelper/state/collection_controller.dart';
+import 'package:ivhelper/state/meta_controller.dart';
+import 'package:ivhelper/ui/move_line.dart';
+import 'package:ivhelper/ui/pokemon_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/fake_meta.dart';
+
+Map<String, Object?> _s(
+  int dex,
+  String name,
+  List<String> types, {
+  int atk = 100,
+  int def = 100,
+  int sta = 100,
+  List<String> fast = const <String>['EMBER'],
+  List<String> charged = const <String>['FLAMETHROWER'],
+  List<Map<String, Object?>>? evolutions,
+  String? mega,
+  Map<String, Object?> extra = const <String, Object?>{},
+}) =>
+    <String, Object?>{
+      'dex': dex,
+      'name': name,
+      'atk': atk,
+      'def': def,
+      'sta': sta,
+      'types': types,
+      'fast': fast,
+      'charged': charged,
+      if (evolutions != null) 'evolutions': evolutions,
+      if (mega != null) 'mega': mega,
+      ...extra,
+    };
+
+final SpeciesRepository _repo = SpeciesRepository.fromJson(
+  jsonEncode(<Object?>[
+    _s(5, 'Reptincel', <String>['fire'], evolutions: <Map<String, Object?>>[
+      <String, Object?>{'to': 'Dracaufeu', 'candy': 100, 'candyPurified': 90},
+    ]),
+    _s(6, 'Dracaufeu', <String>['fire', 'flying']),
+    _s(6, 'Méga-Dracaufeu X', <String>['fire', 'dragon'],
+        mega: 'Dracaufeu',
+        extra: <String, Object?>{'megaEnergy': 200, 'megaEnergyNext': 40}),
+    _s(52, 'Miaouss', <String>['normal'], evolutions: <Map<String, Object?>>[
+      <String, Object?>{'to': 'Persian', 'candy': 50},
+    ]),
+    _s(52, "Miaouss d'Alola", <String>['dark'],
+        evolutions: <Map<String, Object?>>[
+          <String, Object?>{
+            'to': "Persian d'Alola",
+            'candy': 50,
+            'item': 'Roche Royale',
+          },
+        ],
+        extra: <String, Object?>{
+          'thirdMoveDust': 50000,
+          'thirdMoveCandy': 50,
+          'buddyDistance': 3.0,
+        }),
+    _s(53, 'Persian', <String>['normal']),
+    _s(53, "Persian d'Alola", <String>['dark']),
+    _s(
+      663,
+      'Flambusard',
+      <String>['fire', 'flying'],
+      atk: 176,
+      def: 155,
+      sta: 186,
+      fast: <String>['EMBER', 'INCINERATE'],
+      charged: <String>['FLAMETHROWER', 'BRAVE_BIRD'],
+    ),
+    _s(9, 'Tortank', <String>['water']),
+  ]),
+);
+
+final MoveBook _moves = MoveBook(const <Move>[
+  Move(
+    id: 'EMBER',
+    nameFr: 'Flammèche',
+    type: PokeType.fire,
+    isFast: true,
+    power: 7,
+    energyGain: 6,
+    turns: 2,
+  ),
+  Move(
+    id: 'INCINERATE',
+    nameFr: 'Calcination',
+    type: PokeType.fire,
+    isFast: true,
+    power: 20,
+    energyGain: 20,
+    turns: 5,
+  ),
+  Move(
+    id: 'FLAMETHROWER',
+    nameFr: 'Lance-Flammes',
+    type: PokeType.fire,
+    isFast: false,
+    power: 90,
+    energy: 55,
+  ),
+  Move(
+    id: 'BRAVE_BIRD',
+    nameFr: 'Rapace',
+    type: PokeType.flying,
+    isFast: false,
+    power: 130,
+    energy: 55,
+  ),
+]);
+
+Map<String, Object?> _entry(
+  int rank,
+  String fast,
+  String charged, {
+  bool shadow = false,
+}) =>
+    <String, Object?>{
+      'rank': rank,
+      'name': shadow ? 'Flambusard (Obscur)' : 'Flambusard',
+      'species': 'Flambusard',
+      'shadow': shadow,
+      'types': <String>['fire', 'flying'],
+      'score': 91.5,
+      'fast': <String, String>{'id': fast, 'name': fast, 'type': 'fire'},
+      'charged': <Object?>[
+        <String, String>{'id': charged, 'name': charged, 'type': 'fire'},
+      ],
+      'bestMatchups': <String>['Tortank', 'Ronflex'],
+      'worstMatchups': <String>['Altaria'],
+    };
+
+final String _metaJson = jsonEncode(<String, Object?>{
+  'updated': '2026-11-30',
+  'source': 'PvPoke',
+  'leagues': <String, Object?>{
+    'great': <Object?>[
+      _entry(3, 'INCINERATE', 'BRAVE_BIRD'),
+      _entry(7, 'INCINERATE', 'BRAVE_BIRD', shadow: true),
+    ],
+    'ultra': <Object?>[_entry(12, 'EMBER', 'FLAMETHROWER')],
+    'master': <Object?>[],
+  },
+});
+
+Future<(CollectionController, MetaController)> _setUp(
+  WidgetTester tester,
+) async {
+  tester.view.physicalSize = const Size(900, 6000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final store = MemorySettingsStore();
+  final collection = CollectionController(
+    repository: _repo,
+    moves: _moves,
+    store: store,
+  );
+  final meta = MetaController(
+    source: FakeMetaSource(local: _metaJson),
+    store: store,
+  );
+  await tester.runAsync(meta.ensureLoaded);
+  return (collection, meta);
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  String name,
+  CollectionController collection,
+  MetaController meta,
+) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: PokemonScreen(
+        species: _repo.findByName(name)!,
+        repository: _repo,
+        moves: _moves,
+        meta: meta,
+        collection: collection,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Finder _in(String section, Finder f) => find.descendant(
+      of: find.byKey(ValueKey<String>(section)),
+      matching: f,
+    );
+
+void main() {
+  testWidgets('en-tête : numéro, types, stats de base et autres coûts',
+      (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, "Miaouss d'Alola", collection, meta);
+    expect(find.text("Miaouss d'Alola"), findsWidgets);
+    expect(_in('pokemon-header', find.text('N° 52')), findsOneWidget);
+    expect(
+      _in('pokemon-header', find.text('Atq 100 · Déf 100 · PV 100')),
+      findsOneWidget,
+    );
+    expect(
+      _in(
+        'pokemon-header',
+        find.text('2ᵉ attaque chargée : 50 000 poussières et 50 bonbons'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      _in('pokemon-header', find.text('Copain : 3 km par bonbon')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ligne évolutive de la forme régionale, avec ses coûts',
+      (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, "Persian d'Alola", collection, meta);
+    expect(
+      _in('pokemon-evolutions', find.text("Miaouss d'Alola")),
+      findsOneWidget,
+    );
+    expect(_in('pokemon-evolutions', find.text('Persian')), findsNothing);
+    expect(_in('pokemon-evolutions', find.text('50 bonbons')), findsOneWidget);
+    expect(
+      _in('pokemon-evolutions', find.text('Roche Royale')),
+      findsOneWidget,
+    );
+    // Un appui ouvre la fiche de l'autre stade.
+    await tester.tap(
+      find.byKey(const ValueKey<String>("evo-Miaouss d'Alola")),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('N° 52'), findsOneWidget);
+    expect(
+      _in('pokemon-header', find.text('Copain : 3 km par bonbon')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('méga dans la ligne, avec l\'énergie', (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, 'Dracaufeu', collection, meta);
+    expect(_in('pokemon-evolutions', find.text('Reptincel')), findsOneWidget);
+    expect(
+      _in('pokemon-evolutions', find.text('Méga-Dracaufeu X')),
+      findsOneWidget,
+    );
+    expect(
+      _in(
+        'pokemon-evolutions',
+        find.text('200 énergie méga (ensuite 40)'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      _in('pokemon-evolutions', find.text('Purifié : 90 bonbons')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('sans évolution', (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, 'Tortank', collection, meta);
+    expect(
+      _in('pokemon-evolutions', find.text('N\'évolue pas.')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ligues : meilleurs IV, PC et rang méta', (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, 'Flambusard', collection, meta);
+    final great = find.byKey(const ValueKey<String>('league-great'));
+    // Vérifié par un port Python : 0/13/15 au niveau 26 en Super.
+    expect(
+      find.descendant(of: great, matching: find.textContaining('0/13/15')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: great, matching: find.textContaining('niv. 26')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: great,
+        matching: find.textContaining('Méta n° 3 · obscur n° 7'),
+      ),
+      findsOneWidget,
+    );
+    final ultra = find.byKey(const ValueKey<String>('league-ultra'));
+    expect(
+      find.descendant(of: ultra, matching: find.textContaining('15/15/15')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: ultra, matching: find.textContaining('Méta n° 12')),
+      findsOneWidget,
+    );
+    final master = find.byKey(const ValueKey<String>('league-master'));
+    expect(
+      find.descendant(of: master, matching: find.textContaining('Hors méta')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('league-little')), findsOneWidget);
+  });
+
+  testWidgets('attaques : toutes, celles de la méta en gras', (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, 'Flambusard', collection, meta);
+    bool bold(String id) => tester
+        .widgetList<MoveLine>(find.byType(MoveLine))
+        .firstWhere((m) => m.move.id == id)
+        .bold;
+    expect(find.byType(MoveLine), findsNWidgets(4));
+    // Ligue par défaut : la première où il est classé (Super).
+    expect(bold('INCINERATE'), isTrue);
+    expect(bold('BRAVE_BIRD'), isTrue);
+    expect(bold('EMBER'), isFalse);
+    await tester.tap(find.byKey(const ValueKey<String>('moves-league-ultra')));
+    await tester.pumpAndSettle();
+    expect(bold('EMBER'), isTrue);
+    expect(bold('FLAMETHROWER'), isTrue);
+    expect(bold('INCINERATE'), isFalse);
+  });
+
+  testWidgets('défense et matchs, en jaune ceux que je possède',
+      (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    collection.add(
+      _repo.findByName('Tortank')!,
+      const Iv(1, 2, 3),
+      50,
+      const SaveOptions(league: League.great),
+    );
+    await _pump(tester, 'Flambusard', collection, meta);
+    expect(find.byKey(const ValueKey<String>('defense')), findsOneWidget);
+    // Feu/Vol : ×2,56 contre Roche.
+    expect(find.byKey(const ValueKey<String>('def-×2,56')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('match-owned-Tortank')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('match-Ronflex')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('match-Altaria')), findsOneWidget);
+    // En Master, pas classé.
+    await tester.tap(find.byKey(const ValueKey<String>('moves-league-master')));
+    await tester.pumpAndSettle();
+    expect(
+      _in(
+        'pokemon-matchups',
+        find.text('Pas classé dans la méta Master.'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('dans ta collection', (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, 'Flambusard', collection, meta);
+    expect(
+      _in('pokemon-collection', find.text('Aucun dans ta collection.')),
+      findsOneWidget,
+    );
+    collection.add(
+      _repo.findByName('Flambusard')!,
+      const Iv(0, 13, 15),
+      50,
+      const SaveOptions(league: League.great),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      _in('pokemon-collection', find.textContaining('Super · rang 1')),
+      findsOneWidget,
+    );
+  });
+}

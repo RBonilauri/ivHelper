@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart' show rootBundle;
 
+import 'evolution.dart';
 import 'poke_type.dart';
 import 'stats.dart';
 
@@ -20,7 +21,35 @@ class Species {
     this.familyId,
     this.stage = 0,
     this.megaOf,
+    this.evolutions = const <Evolution>[],
+    this.megaEnergy,
+    this.megaEnergyNext,
+    this.megaMove,
+    this.thirdMoveDust,
+    this.thirdMoveCandy,
+    this.buddyDistance,
   });
+
+  /// Évolutions possibles dans le jeu, avec leur coût.
+  final List<Evolution> evolutions;
+
+  /// Pour une méga, énergie méga de la première méga-évolution.
+  final int? megaEnergy;
+
+  /// Pour une méga, énergie méga des méga-évolutions suivantes.
+  final int? megaEnergyNext;
+
+  /// Pour une méga, attaque que l'espèce de base doit connaître.
+  final String? megaMove;
+
+  /// Poussières pour débloquer la deuxième attaque chargée.
+  final int? thirdMoveDust;
+
+  /// Bonbons pour débloquer la deuxième attaque chargée.
+  final int? thirdMoveCandy;
+
+  /// Distance de copain pour un bonbon, en km.
+  final double? buddyDistance;
 
   /// Pour une méga-évolution ou une primo-résurgence (« Méga-Dracaufeu X »),
   /// le nom de son espèce de base (« Dracaufeu ») ; `null` sinon.
@@ -62,6 +91,26 @@ class Species {
 
 List<String> _strings(Object? raw) =>
     <String>[for (final v in (raw as List<dynamic>?) ?? const <dynamic>[]) v as String];
+
+/// Nœud de la ligne évolutive : une espèce, l'évolution qui y mène
+/// (`null` pour le premier stade et les méga) et ses évolutions.
+class EvolutionNode {
+  /// Crée un nœud.
+  const EvolutionNode({
+    required this.species,
+    this.via,
+    this.children = const <EvolutionNode>[],
+  });
+
+  /// Espèce de ce stade.
+  final Species species;
+
+  /// Évolution qui y mène depuis le stade précédent.
+  final Evolution? via;
+
+  /// Stades suivants, puis méga-évolutions.
+  final List<EvolutionNode> children;
+}
 
 /// Recherche d'espèces par nom (tolérante aux fautes) ou par numéro.
 class SpeciesRepository {
@@ -126,6 +175,9 @@ class SpeciesRepository {
       });
     return members;
   }
+
+  /// Ligne évolutive de [species], depuis son premier stade.
+  EvolutionNode evolutionLine(Species species) => EvolutionNode(species: species);
 
   /// Méga-évolutions de [species] (vide pour une méga ou une espèce sans
   /// méga).
