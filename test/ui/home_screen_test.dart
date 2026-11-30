@@ -1555,6 +1555,97 @@ void main() {
         ),
       ]);
 
+  testWidgets('méta : coupes de la Ligue de combat, celle du moment en tête',
+      (tester) async {
+    await _pumpApp(
+      tester,
+      meta: fakeMetaJson(
+        cups: <Object?>[
+          fakeCup(
+            key: 'laic2027gbl-1500',
+            title: 'Coupe LAIC 2027',
+            current: true,
+            rules: <String>['1\u00a0500 PC au plus', 'Types exclus : Feu'],
+            entries: <Map<String, Object?>>[
+              fakeMetaEntry(
+                name: 'Altaria',
+                species: null,
+                types: <String>['dragon', 'flying'],
+              ),
+            ],
+          ),
+          fakeCup(
+            key: 'retro-1500',
+            title: 'Coupe Rétro',
+            entries: <Map<String, Object?>>[
+              fakeMetaEntry(),
+              fakeMetaEntry(
+                rank: 2,
+                name: 'Tortank',
+                species: null,
+                types: <String>['water'],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('nav-meta')));
+    await tester.pumpAndSettle();
+    Finder tile(int rank, String text) => find.descendant(
+          of: find.byKey(ValueKey<String>('meta-$rank')),
+          matching: find.text(text),
+        );
+    Finder rules(String text) => find.descendant(
+          of: find.byKey(const ValueKey<String>('cup-rules')),
+          matching: find.text(text),
+        );
+    const laic = ValueKey<String>('cup-laic2027gbl-1500');
+    const retro = ValueKey<String>('cup-retro-1500');
+    expect(find.byKey(laic), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey<String>('meta-cups')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(laic), findsOneWidget);
+    expect(find.byKey(retro), findsOneWidget);
+    // La coupe du moment d'abord, choisie d'office, avec ses règles.
+    expect(
+      tester.getTopLeft(find.byKey(laic)).dx,
+      lessThan(tester.getTopLeft(find.byKey(retro)).dx),
+    );
+    expect(rules('En cours'), findsOneWidget);
+    expect(rules('Types exclus : Feu'), findsOneWidget);
+    expect(tile(1, 'Altaria'), findsOneWidget);
+
+    await tester.tap(find.byKey(retro));
+    await tester.pumpAndSettle();
+    expect(rules('Types exclus : Feu'), findsNothing);
+    expect(rules('En cours'), findsNothing);
+    expect(tile(1, 'Flambusard'), findsOneWidget);
+    expect(tile(2, 'Tortank'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('meta-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Coupe Rétro (Super) · rang 1'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Retour aux ligues.
+    await tester.tap(find.byKey(const ValueKey<String>('meta-cups')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(retro), findsNothing);
+    expect(tile(1, 'Flambusard'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('cup-rules')), findsNothing);
+  });
+
+  testWidgets('méta : sans coupe classée, un message', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey<String>('nav-meta')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('meta-cups')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('cups-empty')), findsOneWidget);
+  });
+
   testWidgets('méta : bouton Méga, classement Super méga', (tester) async {
     await _pumpApp(
       tester,

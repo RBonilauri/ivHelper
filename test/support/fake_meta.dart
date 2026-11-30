@@ -12,6 +12,7 @@ String fakeMetaJson({
   bool withAltaria = false,
   List<Object?> megaMaster = const <Object?>[],
   List<Object?> megaGreat = const <Object?>[],
+  List<Object?>? cups,
 }) =>
     jsonEncode(<String, Object?>{
       'updated': updated,
@@ -69,7 +70,29 @@ String fakeMetaJson({
         'megaGreat': megaGreat,
         'megaMaster': megaMaster,
       },
+      if (cups != null) 'cups': cups,
     });
+
+/// Coupe minimale pour `meta.json` : [entries] en détail, [order] (par
+/// défaut leurs noms) pour tout le classement.
+Map<String, Object?> fakeCup({
+  required String key,
+  required String title,
+  int cp = 1500,
+  bool current = false,
+  List<String> rules = const <String>['1\u00a0500 PC au plus'],
+  List<Map<String, Object?>> entries = const <Map<String, Object?>>[],
+  List<String>? order,
+}) =>
+    <String, Object?>{
+      'key': key,
+      'title': title,
+      'cp': cp,
+      'current': current,
+      'rules': rules,
+      'entries': entries,
+      'order': order ?? <String>[for (final e in entries) e['name']! as String],
+    };
 
 /// Entrée de méta minimale (Feu/Vol, Calcination et Rapace).
 Map<String, Object?> fakeMetaEntry({

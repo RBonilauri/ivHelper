@@ -159,6 +159,51 @@ class MetaEntry {
   final List<String> worstMatchups;
 }
 
+/// Coupe thématique de la Ligue de combat GO classée par PvPoke (Rétro,
+/// Fantaisie, Halloween…), à une limite de PC.
+class MetaCup {
+  /// Crée une coupe.
+  const MetaCup({
+    required this.key,
+    required this.title,
+    required this.cp,
+    required this.entries,
+    this.current = false,
+    this.rules = const <String>[],
+    this.order = const <String>[],
+  });
+
+  /// Clé unique : nom PvPoke et limite de PC (`retro-1500`).
+  final String key;
+
+  /// Titre français (« Coupe Rétro »).
+  final String title;
+
+  /// Limite de PC (500, 1500, 2500 ; 10000 sans limite).
+  final int cp;
+
+  /// Vrai si PvPoke la propose en ce moment.
+  final bool current;
+
+  /// Règles en français, une par ligne.
+  final List<String> rules;
+
+  /// Premiers du classement, en détail.
+  final List<MetaEntry> entries;
+
+  /// Tout le classement : noms affichés dans l'ordre.
+  final List<String> order;
+
+  /// Ligue de même limite de PC (tag de collection), `null` en Mini.
+  MetaLeague? get league => null;
+
+  /// Nom de la ligue de même limite : Mini, Super, Hyper ou Master.
+  String get leagueLabel => '';
+
+  /// Rang de [name] dans tout le classement de la coupe, ou `null`.
+  int? rankOf(String name) => null;
+}
+
 /// La méta d'une date donnée, par ligue.
 class MetaSnapshot {
   /// Crée une méta.
@@ -166,7 +211,12 @@ class MetaSnapshot {
     required this.updated,
     required this.leagues,
     this.order = const <String, List<String>>{},
+    this.cups = const <MetaCup>[],
   });
+
+  /// Coupes de la Ligue de combat GO, celles du moment en tête ; vide pour
+  /// une ancienne méta.
+  final List<MetaCup> cups;
 
   /// Tout le classement PvPoke de chaque ligue (clé de [MetaLeague] ou
   /// `little` pour la Mini), noms affichés dans l'ordre ; vide pour une
