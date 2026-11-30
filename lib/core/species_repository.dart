@@ -163,6 +163,8 @@ class SpeciesRepository {
           thirdMoveDust: raw['thirdMoveDust'] as int?,
           thirdMoveCandy: raw['thirdMoveCandy'] as int?,
           buddyDistance: (raw['buddyDistance'] as num?)?.toDouble(),
+          sprite: raw['sprite'] as String?,
+          spriteShiny: raw['spriteShiny'] != false,
         ),
     ]);
   }
