@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/duel.dart';
+import '../core/energy_count.dart';
 import '../core/moves.dart';
 import '../core/poke_type.dart';
 import 'format.dart';
@@ -14,6 +15,14 @@ const String damageLegend =
     'super-méga), comme les « damage » de PvPoke. Les dégâts réels dépendent '
     'ensuite de l\'attaque, de la défense et des types de l\'adversaire.';
 
+/// Explication des compteurs d'énergie, dans une bulle « i ».
+const String energyCountLegend =
+    'Compteurs d\'énergie (éclair) : nombre d\'attaques immédiates à lancer '
+    'avant la 1re, la 2e puis la 3e attaque chargée, lancées dès que '
+    'possible. L\'énergie en trop est gardée d\'une fois sur l\'autre, '
+    'd\'où « 5 · 4 · 5 ». Utile pour savoir quand l\'adversaire peut '
+    'lancer la sienne.';
+
 /// Une attaque dans une fiche : type, nom, barres d'énergie (chargée),
 /// puissance, dégâts de base et changements de stats.
 class MoveLine extends StatelessWidget {
@@ -25,7 +34,12 @@ class MoveLine extends StatelessWidget {
     super.key,
     this.bold = false,
     this.types,
+    this.fast,
   });
+
+  /// Attaque immédiate du Pokémon : pour une chargée, affiche les compteurs
+  /// d'énergie (`energy-count-<id>`, « 5 · 4 · 5 »).
+  final Move? fast;
 
   /// Types du Pokémon qui lance l'attaque, ou `null` pour la puissance seule.
   final List<PokeType>? types;
@@ -77,6 +91,27 @@ class MoveLine extends StatelessWidget {
                 ..._damage(theme, moveDamage(move, t)),
             ],
           ),
+          if (_counts() case final counts?)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 36, top: 2),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.bolt,
+                    size: 14,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 2),
+                  Text(
+                    counts,
+                    key: ValueKey<String>('energy-count-${move.id}'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           for (final change in move.effects)
             for (final text in effectLabels(change))
               Padding(
@@ -86,6 +121,14 @@ class MoveLine extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Compteurs d'énergie de [fast] vers cette chargée, ou `null`.
+  String? _counts() {
+    final f = fast;
+    if (f == null) return null;
+    final counts = energyCounts(f, move);
+    return counts.isEmpty ? null : formatEnergyCounts(counts);
   }
 
   /// « → 78 » quand les dégâts diffèrent de la puissance, sinon rien.

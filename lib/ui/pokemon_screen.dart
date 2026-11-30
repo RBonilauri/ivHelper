@@ -1126,7 +1126,7 @@ class _BoardChips extends StatelessWidget {
       );
 }
 
-class _Moves extends StatelessWidget {
+class _Moves extends StatefulWidget {
   const _Moves({
     required this.species,
     required this.moves,
@@ -1144,9 +1144,42 @@ class _Moves extends StatelessWidget {
   final ValueChanged<MetaLeague> onBoard;
 
   @override
+  State<_Moves> createState() => _MovesState();
+}
+
+class _MovesState extends State<_Moves> {
+  /// Immédiate choisie pour les compteurs d'énergie ; `null` : celle de la
+  /// méta de la ligue, sinon la plus rentable.
+  String? _fastId;
+
+  @override
+  void didUpdateWidget(_Moves old) {
+    super.didUpdateWidget(old);
+    if (old.board != widget.board || old.species != widget.species) {
+      _fastId = null;
+    }
+  }
+
+  Move? _fast() {
+    final species = widget.species;
+    final moves = widget.moves;
+    for (final id in <String?>[_fastId, widget.entry?.fast.id]) {
+      if (id != null && species.fastMoves.contains(id)) {
+        if (moves[id] case final m?) return m;
+      }
+    }
+    return bestFastMove(species, moves);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final entry = this.entry;
+    final species = widget.species;
+    final moves = widget.moves;
+    final board = widget.board;
+    final entry = widget.entry;
+    final fast = _fast();
+    final counted = fast != null && fast.energyGain > 0 ? fast : null;
     final meta = <String>{
       if (entry != null) entry.fast.id,
       if (entry != null)
@@ -1155,12 +1188,30 @@ class _Moves extends StatelessWidget {
     Widget line(String id) {
       final m = moves[id];
       if (m == null) return const SizedBox.shrink();
-      return MoveLine(
+      final moveLine = MoveLine(
         key: ValueKey<String>('move-$id'),
         move: m,
         label: moveLabel(m, species),
         bold: meta.contains(id),
         types: species.types,
+        fast: m.isFast ? null : fast,
+      );
+      if (!m.isFast || counted == null) return moveLine;
+      final selected = m.id == counted.id;
+      return Material(
+        key: ValueKey<String>('fast-pick-$id'),
+        color: selected
+            ? theme.colorScheme.secondaryContainer.withValues(alpha: 0.6)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => setState(() => _fastId = id),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: moveLine,
+          ),
+        ),
       );
     }
 
@@ -1168,7 +1219,11 @@ class _Moves extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        _BoardChips(boards: boards, board: board, onBoard: onBoard),
+        _BoardChips(
+          boards: widget.boards,
+          board: board,
+          onBoard: widget.onBoard,
+        ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
@@ -1178,6 +1233,29 @@ class _Moves extends StatelessWidget {
             style: theme.textTheme.bodySmall,
           ),
         ),
+        if (counted != null)
+          Row(
+            children: <Widget>[
+              Icon(
+                Icons.bolt,
+                size: 14,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 2),
+              Expanded(
+                child: Text(
+                  'Compteurs avec ${counted.nameFr} : touche une immédiate pour '
+                  'changer.',
+                  key: const ValueKey<String>('energy-fast'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              const InfoButton(
+                energyCountLegend,
+                key: ValueKey<String>('info-energy-count'),
+              ),
+            ],
+          ),
         const SizedBox(height: 6),
         Text('Immédiates', style: theme.textTheme.labelMedium),
         for (final id in species.fastMoves) line(id),

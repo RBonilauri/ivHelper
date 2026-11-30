@@ -292,6 +292,61 @@ void main() {
     expect(find.text('Pas de méta en ligue Mini'), findsOneWidget);
   });
 
+  testWidgets('compteurs d\'énergie des attaques de la méta', (tester) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = SpeciesRepository(const <Species>[_zubat, _golbat, _crobat]);
+    await tester.pumpWidget(
+      OverlayApp(
+        repository: repo,
+        moves: MoveBook(const <Move>[
+          Move(
+            id: 'INCINERATE',
+            nameFr: 'Calcination',
+            type: PokeType.fire,
+            isFast: true,
+            power: 20,
+            energyGain: 20,
+            turns: 5,
+          ),
+          Move(
+            id: 'BRAVE_BIRD',
+            nameFr: 'Rapace',
+            type: PokeType.flying,
+            isFast: false,
+            power: 130,
+            energy: 55,
+          ),
+        ]),
+        settings: SettingsController(MemorySettingsStore()),
+        window: FakeOverlayWindow(),
+        meta: MetaSnapshot.fromJson(
+          fakeMetaJson(name: 'Nostenfer', species: 'Nostenfer'),
+        ),
+        scanner: FakeScreenScanner(
+          ScanResult(
+            species: _zubat,
+            family: repo.familyOf(_zubat),
+            iv: const Iv(0, 13, 10),
+            text: const ScreenText(cp: 24, hpMax: 21),
+            level: 2,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('overlay-bubble')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('cell-Nostenfer-great')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey<String>('energy-counts')))
+          .data,
+      'Calcination → Rapace 3 · 3 · 3',
+    );
+  });
+
   testWidgets('enregistrer depuis la pastille : formes méga à cocher',
       (tester) async {
     tester.view.physicalSize = const Size(900, 2600);

@@ -34,6 +34,8 @@ MoveBook _moves() => MoveBook(const <Move>[
         type: PokeType.fire,
         isFast: true,
         power: 20,
+        energyGain: 20,
+        turns: 5,
       ),
       Move(
         id: 'BRAVE_BIRD',
@@ -815,6 +817,17 @@ void main() {
       '156',
     );
     expect(find.textContaining('puissance'), findsNothing);
+    // Compteurs d'énergie avec l'immédiate enregistrée.
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const ValueKey<String>('energy-count-BRAVE_BIRD')),
+          )
+          .data,
+      '3 · 3 · 3',
+    );
+    expect(find.byKey(const ValueKey<String>('info-energy-count')),
+        findsOneWidget);
     // Barres d'énergie de la couleur du type et effet sur les stats.
     expect(
       find.descendant(
@@ -1564,6 +1577,17 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('meta-1')));
     await tester.pumpAndSettle();
     expect(find.text('Super méga · rang 1'), findsOneWidget);
+    // Fiche méta : compteurs d'énergie avec l'immédiate de la méta.
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const ValueKey<String>('energy-count-BRAVE_BIRD')),
+          )
+          .data,
+      '3 · 3 · 3',
+    );
+    expect(find.byKey(const ValueKey<String>('info-energy-count')),
+        findsOneWidget);
     // Fiche méta : dégâts de base avec les types de l'entrée (Feu/Vol).
     expect(
       tester

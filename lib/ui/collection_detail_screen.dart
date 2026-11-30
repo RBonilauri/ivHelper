@@ -214,6 +214,14 @@ class _Detail extends StatelessWidget {
   /// Ouvre la fiche Pokémon de l'espèce, ou `null` (bouton absent).
   final VoidCallback? onPokemon;
 
+  /// Immédiate enregistrée, pour les compteurs d'énergie, ou `null`.
+  static Move? _fast(CollectionRow row) {
+    for (final m in row.recordedMoves) {
+      if (m.isFast) return m;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -345,6 +353,12 @@ class _Detail extends StatelessWidget {
                     damageLegend,
                     key: ValueKey<String>('info-damage'),
                   ),
+                if (_fast(row) != null &&
+                    row.recordedMoves.any((m) => !m.isFast))
+                  const InfoButton(
+                    energyCountLegend,
+                    key: ValueKey<String>('info-energy-count'),
+                  ),
               ],
             ),
             const SizedBox(height: 6),
@@ -377,6 +391,7 @@ class _Detail extends StatelessWidget {
                       label: moveLabel(m, row.species),
                       bold: metaIds.contains(m.id),
                       types: row.species.types,
+                      fast: _fast(row),
                     ),
                 ],
             ],

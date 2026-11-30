@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/collection.dart';
+import '../core/energy_count.dart';
+import '../core/matchup_estimate.dart';
 import '../core/meta.dart';
 import '../core/moves.dart';
 import '../core/power_up.dart';
@@ -417,6 +419,7 @@ class _OverlayHomeState extends State<OverlayHome> {
                     _league,
                   ),
                   meta: widget.meta,
+                  moves: widget.moves,
                   megas: widget.repository.megasOf(_selected!),
                   currentLevel: _currentLevel,
                   evolves: _selected != _species,
@@ -560,6 +563,7 @@ class _LeagueDetails extends StatelessWidget {
     required this.league,
     required this.entry,
     required this.meta,
+    required this.moves,
     required this.megas,
     required this.currentLevel,
     required this.evolves,
@@ -573,6 +577,9 @@ class _LeagueDetails extends StatelessWidget {
   final League league;
   final RankEntry entry;
   final MetaSnapshot? meta;
+
+  /// Attaques connues, pour les compteurs d'énergie.
+  final MoveBook moves;
 
   /// Méga-évolutions de l'espèce (ligne de la ligue méga).
   final List<Species> megas;
@@ -596,6 +603,31 @@ class _LeagueDetails extends StatelessWidget {
     return e == null
         ? 'Absent de la méta ${metaLeague.label}'
         : 'Méta ${metaLeague.label} : n° ${e.rank}';
+  }
+
+  /// Compteurs d'énergie des attaques de la méta de la ligue (sinon des
+  /// attaques probables), ou `null`.
+  String? _countsLine() {
+    final metaLeague = MetaLeague.fromKey(league.key);
+    final data = meta;
+    if (metaLeague == null || data == null) return null;
+    final e = data.entryFor(
+      species.nameFr,
+      metaLeague,
+      shadow: shadow == ShadowState.shadow,
+    );
+    final chosen = e == null
+        ? defaultMoveset(species, metaLeague, data, moves)
+        : <Move>[
+            for (final id in <String>[
+              e.fast.id,
+              for (final c in e.charged) c.id,
+            ])
+              if (moves[id] case final m?) m,
+          ];
+    final fast = chosen.where((m) => m.isFast).firstOrNull;
+    if (fast == null) return null;
+    return energyCountsLine(fast, chosen.where((m) => !m.isFast));
   }
 
   @override
@@ -624,6 +656,27 @@ class _LeagueDetails extends StatelessWidget {
                 line,
                 key: const ValueKey<String>('mega-rank'),
                 style: theme.textTheme.bodySmall,
+              ),
+            if (_countsLine() case final counts?)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.bolt,
+                      size: 14,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 2),
+                    Flexible(
+                      child: Text(
+                        counts,
+                        key: const ValueKey<String>('energy-counts'),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             const SizedBox(height: 6),
             Wrap(
