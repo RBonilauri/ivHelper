@@ -499,6 +499,62 @@ void main() {
     expect(bold('INCINERATE'), isFalse);
   });
 
+  testWidgets('attaques : compteurs d\'énergie, immédiate au choix',
+      (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, 'Flambusard', collection, meta);
+    String count(String id) => tester
+        .widget<Text>(find.byKey(ValueKey<String>('energy-count-$id')))
+        .data!;
+    expect(find.byKey(const ValueKey<String>('info-energy-count')),
+        findsOneWidget);
+    // Super : immédiate de la méta (Calcination, 20 d'énergie).
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey<String>('energy-fast')))
+          .data,
+      contains('Calcination'),
+    );
+    expect(count('FLAMETHROWER'), '3 · 3 · 3');
+    expect(count('BRAVE_BIRD'), '3 · 3 · 3');
+    // Flammèche (6 d'énergie) : 10, puis 9, puis 9.
+    await tester.tap(find.byKey(const ValueKey<String>('fast-pick-EMBER')));
+    await tester.pumpAndSettle();
+    expect(count('FLAMETHROWER'), '10 · 9 · 9');
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey<String>('energy-fast')))
+          .data,
+      contains('Flammèche'),
+    );
+    // Changer de ligue reprend l'immédiate de sa méta (Flammèche en Hyper).
+    await tester.tap(find.byKey(const ValueKey<String>('fast-pick-INCINERATE')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('moves-league-ultra')));
+    await tester.pumpAndSettle();
+    expect(count('BRAVE_BIRD'), '10 · 9 · 9');
+  });
+
+  testWidgets('attaques hors méta : la meilleure immédiate pour les compteurs',
+      (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, 'Flambusard', collection, meta);
+    await tester.tap(find.byKey(const ValueKey<String>('fast-pick-EMBER')));
+    await tester.pumpAndSettle();
+    // Pas classé en Master : l'immédiate qui rapporte le plus par tour,
+    // Calcination ((20 × 1,2 + 20) / 5 contre (7 × 1,2 + 6) / 2).
+    await tester.tap(find.byKey(const ValueKey<String>('moves-league-master')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const ValueKey<String>('energy-count-BRAVE_BIRD')),
+          )
+          .data,
+      '3 · 3 · 3',
+    );
+  });
+
   testWidgets('défense et matchs, en jaune ceux que je possède',
       (tester) async {
     final (collection, meta) = await _setUp(tester);
