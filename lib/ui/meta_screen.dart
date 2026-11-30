@@ -650,9 +650,11 @@ class MetaDetailScreen extends StatelessWidget {
             const SizedBox(height: 20),
             Row(
               children: <Widget>[
-                Text(
-                  'Attaques recommandées',
-                  style: theme.textTheme.titleSmall,
+                Flexible(
+                  child: Text(
+                    'Attaques recommandées',
+                    style: theme.textTheme.titleSmall,
+                  ),
                 ),
                 const InfoButton(
                   damageLegend,
@@ -811,7 +813,9 @@ class _NameList extends StatelessWidget {
             children: <Widget>[
               Icon(icon, size: 18, color: color),
               const SizedBox(width: 6),
-              Text(title, style: theme.textTheme.titleSmall),
+              Flexible(
+                child: Text(title, style: theme.textTheme.titleSmall),
+              ),
               if (info != null)
                 InfoButton(info!, key: const ValueKey<String>('info-owned')),
             ],
