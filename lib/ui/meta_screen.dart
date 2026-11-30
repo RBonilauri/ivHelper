@@ -100,6 +100,15 @@ class _MetaScreenState extends State<MetaScreen> {
   /// Coupe choisie ; `null` : la première (celle du moment).
   String? _cupKey;
 
+  /// Défilement de la liste, remis en haut au changement de classement.
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   /// Coupe affichée, ou `null` sans coupe classée.
   MetaCup? _cupOf(MetaSnapshot data) {
     if (data.cups.isEmpty) return null;
@@ -174,7 +183,12 @@ class _MetaScreenState extends State<MetaScreen> {
               moveTypes: _moveTypes,
               keep: _ownedOnly ? (e) => ownedRank(e) != null : null,
             );
-            return ListView.builder(
+            return Column(
+              children: <Widget>[
+                _selector(theme, data, cup),
+                Expanded(
+                  child: ListView.builder(
+              controller: _scroll,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               itemCount: entries.length + 1,
               itemBuilder: (context, i) {
@@ -206,9 +220,105 @@ class _MetaScreenState extends State<MetaScreen> {
                   ),
                 );
               },
+                  ),
+                ),
+              ],
             );
           },
         ),
+      ),
+    );
+  }
+
+  /// Revient en haut de la liste après un changement de classement.
+  void _show(VoidCallback change) {
+    setState(change);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  /// Choix du classement, toujours visible au-dessus de la liste : les trois
+  /// ligues avec Méga et Coupes, ou les coupes sur une ligne.
+  Widget _selector(ThemeData theme, MetaSnapshot data, MetaCup? cup) {
+    final cupsChip = FilterChip(
+      key: const ValueKey<String>('meta-cups'),
+      avatar: const Icon(Icons.emoji_events_outlined, size: 18),
+      label: const Text('Coupes'),
+      tooltip: 'Coupes de la Ligue de combat GO',
+      selected: _cupMode,
+      showCheckmark: false,
+      onSelected: (v) => _show(() => _cupMode = v),
+    );
+    return Material(
+      key: const ValueKey<String>('meta-selector'),
+      color: theme.colorScheme.surface,
+      elevation: 1,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+        child: _cupMode
+            ? SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: <Widget>[
+                    cupsChip,
+                    const SizedBox(width: 8),
+                    for (final c in data.cups)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 6),
+                        child: ChoiceChip(
+                          key: ValueKey<String>('cup-${c.key}'),
+                          avatar: c.current
+                              ? const Icon(Icons.local_fire_department, size: 18)
+                              : null,
+                          label: Text('${c.title} · ${c.leagueLabel}'),
+                          selected: c.key == cup?.key,
+                          onSelected: (_) => _show(() => _cupKey = c.key),
+                        ),
+                      ),
+                  ],
+                ),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  SegmentedButton<MetaLeague>(
+                    showSelectedIcon: false,
+                    segments: <ButtonSegment<MetaLeague>>[
+                      for (final l in MetaLeague.bases)
+                        ButtonSegment<MetaLeague>(
+                          value: l,
+                          label: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text(l.label),
+                              Text(l.cap, style: theme.textTheme.labelSmall),
+                            ],
+                          ),
+                        ),
+                    ],
+                    selected: <MetaLeague>{_league},
+                    onSelectionChanged: (s) => _show(() => _league = s.first),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: <Widget>[
+                      FilterChip(
+                        key: const ValueKey<String>('meta-mega'),
+                        avatar: const Icon(Icons.bolt, size: 18),
+                        label: Text(
+                          _mega ? '${_board.label} (méga admises)' : 'Méga',
+                        ),
+                        tooltip: 'Classement avec les méga-évolutions admises',
+                        selected: _mega,
+                        showCheckmark: false,
+                        onSelected: (v) => _show(() => _mega = v),
+                      ),
+                      cupsChip,
+                    ],
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -233,55 +343,7 @@ class _MetaScreenState extends State<MetaScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        if (!_cupMode)
-          SegmentedButton<MetaLeague>(
-            showSelectedIcon: false,
-            segments: <ButtonSegment<MetaLeague>>[
-              for (final l in MetaLeague.bases)
-                ButtonSegment<MetaLeague>(
-                  value: l,
-                  label: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(l.label),
-                      Text(l.cap, style: theme.textTheme.labelSmall),
-                    ],
-                  ),
-                ),
-            ],
-            selected: <MetaLeague>{_league},
-            onSelectionChanged: (s) => setState(() => _league = s.first),
-          ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: <Widget>[
-            if (!_cupMode)
-              FilterChip(
-                key: const ValueKey<String>('meta-mega'),
-                avatar: const Icon(Icons.bolt, size: 18),
-                label: Text(
-                  _mega ? '${_board.label} (méga admises)' : 'Méga',
-                ),
-                tooltip: 'Classement avec les méga-évolutions admises',
-                selected: _mega,
-                showCheckmark: false,
-                onSelected: (v) => setState(() => _mega = v),
-              ),
-            FilterChip(
-              key: const ValueKey<String>('meta-cups'),
-              avatar: const Icon(Icons.emoji_events_outlined, size: 18),
-              label: const Text('Coupes'),
-              tooltip: 'Coupes de la Ligue de combat GO',
-              selected: _cupMode,
-              showCheckmark: false,
-              onSelected: (v) => setState(() => _cupMode = v),
-            ),
-          ],
-        ),
         if (_cupMode) ...<Widget>[
-          const SizedBox(height: 8),
           if (cup == null)
             Text(
               'Aucune coupe de la Ligue de combat classée par PvPoke pour le '
@@ -290,30 +352,6 @@ class _MetaScreenState extends State<MetaScreen> {
               style: theme.textTheme.bodyMedium,
             )
           else ...<Widget>[
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: <Widget>[
-                  for (final c in data.cups)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 6),
-                      child: ChoiceChip(
-                        key: ValueKey<String>('cup-${c.key}'),
-                        avatar: c.current
-                            ? const Icon(
-                                Icons.local_fire_department,
-                                size: 18,
-                              )
-                            : null,
-                        label: Text('${c.title} · ${c.leagueLabel}'),
-                        selected: c.key == cup.key,
-                        onSelected: (_) => setState(() => _cupKey = c.key),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
             CupRules(cup: cup),
           ],
         ],
@@ -581,26 +619,31 @@ class MetaDetailScreen extends StatelessWidget {
             Row(
               children: <Widget>[
                 PokemonSprite(actions.speciesFor(entry), size: 80),
-                const SizedBox(width: 8),
-                for (final t in entry.types)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: TypeBadge(t, size: 32),
-                  ),
-                const Spacer(),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: <Widget>[
-                    Text(
-                      '${boardLabel ?? league.label} · rang ${entry.rank}',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    if (score != null)
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
                       Text(
-                        'Note ${score.toStringAsFixed(1).replaceAll('.', ',')} / 100',
-                        style: theme.textTheme.bodySmall,
+                        '${boardLabel ?? league.label} · rang ${entry.rank}',
+                        key: const ValueKey<String>('meta-detail-board'),
+                        style: theme.textTheme.titleMedium,
                       ),
-                  ],
+                      if (score != null)
+                        Text(
+                          'Note ${score.toStringAsFixed(1).replaceAll('.', ',')} / 100',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: <Widget>[
+                          for (final t in entry.types) TypeBadge(t, size: 32),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -812,8 +855,9 @@ class _NameList extends StatelessWidget {
   }
 }
 
-/// Règles d'une coupe, avec « En cours » pour celle du moment.
-class CupRules extends StatelessWidget {
+/// Règles d'une coupe, repliées par défaut sous une ligne de titre (avec
+/// « En cours » pour celle du moment).
+class CupRules extends StatefulWidget {
   /// Crée la carte des règles de [cup].
   const CupRules({required this.cup, super.key});
 
@@ -821,77 +865,101 @@ class CupRules extends StatelessWidget {
   final MetaCup cup;
 
   @override
+  State<CupRules> createState() => _CupRulesState();
+}
+
+class _CupRulesState extends State<CupRules> {
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cup = widget.cup;
     return Card(
       key: const ValueKey<String>('cup-rules'),
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                const Icon(Icons.emoji_events, size: 18),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    '${cup.title} · ${cup.leagueLabel}',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-                if (cup.current)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.tertiaryContainer,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          InkWell(
+            key: const ValueKey<String>('cup-rules-toggle'),
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+              child: Row(
+                children: <Widget>[
+                  const Icon(Icons.emoji_events, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(
                     child: Text(
-                      'En cours',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onTertiaryContainer,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      '${cup.title} · ${cup.leagueLabel}',
+                      style: theme.textTheme.titleSmall,
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            for (final rule in cup.rules)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3, right: 6),
-                      child: Icon(
-                        Icons.circle,
-                        size: 6,
-                        color: theme.colorScheme.onSurfaceVariant,
+                  if (cup.current)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.tertiaryContainer,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'En cours',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onTertiaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    Expanded(
-                      child: Text(rule, style: theme.textTheme.bodySmall),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 4),
-            Text(
-              'Classement PvPoke de ${formatGrouped(cup.order.length)} '
-              'Pokémon admis.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                  const SizedBox(width: 6),
+                  Text('Règles', style: theme.textTheme.labelMedium),
+                  Icon(_open ? Icons.expand_less : Icons.expand_more),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          if (_open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  for (final rule in cup.rules)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3, right: 6),
+                            child: Icon(
+                              Icons.circle,
+                              size: 6,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(rule, style: theme.textTheme.bodySmall),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Classement PvPoke de ${formatGrouped(cup.order.length)} '
+                    'Pokémon admis.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
