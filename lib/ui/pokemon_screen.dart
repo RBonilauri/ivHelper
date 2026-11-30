@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/best_team.dart';
 import '../core/collection.dart';
 import '../core/evolution.dart';
+import '../core/matchup_estimate.dart';
 import '../core/meta.dart';
 import '../core/moves.dart';
 import '../core/poke_type.dart';
@@ -70,6 +71,28 @@ class _PokemonScreenState extends State<PokemonScreen> {
 
   /// Icônes shiny (en-tête et ligne évolutive).
   bool _shiny = false;
+
+  /// Matchs estimés (coûteux), par méta et ligue.
+  final Map<String, MatchupEstimate> _estimates = <String, MatchupEstimate>{};
+
+  /// Matchs estimés si l'espèce n'est pas classée dans [board] et que la
+  /// ligue a une méta.
+  MatchupEstimate? _estimateFor(MetaSnapshot? data, MetaLeague board) {
+    if (data == null || data.entryFor(_species.nameFr, board) != null) {
+      return null;
+    }
+    if ((data.leagues[board] ?? const <MetaEntry>[]).isEmpty) return null;
+    return _estimates.putIfAbsent(
+      '${data.updated}|${board.key}',
+      () => estimateMatchups(
+        _species,
+        board,
+        data,
+        widget.moves,
+        widget.repository,
+      ),
+    );
+  }
 
   Species get _species => widget.species;
 
@@ -186,6 +209,7 @@ class _PokemonScreenState extends State<PokemonScreen> {
                     board: board,
                     entry: data?.entryFor(_species.nameFr, board),
                     owned: owned,
+                    estimate: _estimateFor(data, board),
                     onOpen: (name) {
                       final s = widget.repository.findByName(name);
                       if (s != null) _open(context, s);
@@ -1224,6 +1248,7 @@ class _Matchups extends StatelessWidget {
     required this.entry,
     required this.owned,
     required this.onOpen,
+    this.estimate,
   });
 
   final MetaSnapshot? data;
@@ -1231,6 +1256,12 @@ class _Matchups extends StatelessWidget {
   final MetaEntry? entry;
   final Set<String> owned;
   final ValueChanged<String> onOpen;
+
+  /// Matchs estimés quand l'espèce n'est pas classée dans la ligue.
+  final MatchupEstimate? estimate;
+
+  /// Adversaires affichés par groupe, au plus.
+  static const int _shown = 8;
 
   @override
   Widget build(BuildContext context) {
@@ -1242,13 +1273,8 @@ class _Matchups extends StatelessWidget {
         style: theme.textTheme.bodySmall,
       );
     }
-    if (entry == null) {
-      return Text(
-        'Pas classé dans la méta ${board.label}.',
-        style: theme.textTheme.bodySmall,
-      );
-    }
-    Widget group(String title, List<String> names) => Padding(
+    Widget group(String key, String title, List<String> names) => Padding(
+          key: ValueKey<String>(key),
           padding: const EdgeInsets.only(bottom: 6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1268,6 +1294,51 @@ class _Matchups extends StatelessWidget {
             ],
           ),
         );
+    if (entry == null) {
+      final e = estimate;
+      if (e == null) {
+        return Text(
+          'Pas de méta pour cette ligue.',
+          style: theme.textTheme.bodySmall,
+        );
+      }
+      final moves = <String>[for (final m in e.moves) m.nameFr].join(' / ');
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  'Pas classé en ${board.label} : matchs estimés contre le '
+                  'top 50. En jaune : tes Pokémon.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              InfoButton(
+                'Estimation par le duel tour par tour de l\'appli (0, 1 et 2 '
+                'boucliers, il faut en gagner deux), avec les meilleurs IV de '
+                'la ligue et les attaques ${moves.isEmpty ? 'connues' : moves}'
+                ' (celles de la méta d\'une autre ligue, sinon les plus '
+                'rentables). Sans attaques, les types décident.',
+                key: const ValueKey<String>('info-estimated-matchups'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          group(
+            'matchups-beats',
+            'Bat',
+            <String>[for (final o in e.beats.take(_shown)) o.name],
+          ),
+          group(
+            'matchups-loses',
+            'Perd contre',
+            <String>[for (final o in e.losesTo.take(_shown)) o.name],
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1276,8 +1347,8 @@ class _Matchups extends StatelessWidget {
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 6),
-        group('Bat', entry.bestMatchups),
-        group('Perd contre', entry.worstMatchups),
+        group('matchups-beats', 'Bat', entry.bestMatchups),
+        group('matchups-loses', 'Perd contre', entry.worstMatchups),
       ],
     );
   }
