@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/poke_type.dart';
+import '../core/species_repository.dart';
+import '../state/meta_controller.dart';
 import 'collection_widgets.dart';
 import 'info_button.dart';
 import 'type_badge.dart';
@@ -25,7 +27,22 @@ String _factorLabel(double factor) {
 /// double type) dans une grille compacte, et seule son analyse s'affiche.
 class TypeChartScreen extends StatefulWidget {
   /// Crée la page de la table des types.
-  const TypeChartScreen({super.key});
+  const TypeChartScreen({
+    super.key,
+    this.meta,
+    this.repository,
+    this.onOpen,
+  });
+
+  /// Méta PvPoke, pour les meilleurs Pokémon du type (rubrique absente si
+  /// `null`).
+  final MetaController? meta;
+
+  /// Toutes les espèces (types des Pokémon classés).
+  final SpeciesRepository? repository;
+
+  /// Ouvre la fiche Pokémon d'une espèce, ou `null`.
+  final void Function(BuildContext context, Species species)? onOpen;
 
   @override
   State<TypeChartScreen> createState() => _TypeChartScreenState();

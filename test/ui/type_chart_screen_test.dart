@@ -1,8 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/core/poke_type.dart';
+import 'package:ivhelper/core/species_repository.dart';
+import 'package:ivhelper/settings/settings_controller.dart';
+import 'package:ivhelper/state/meta_controller.dart';
 import 'package:ivhelper/ui/app_theme.dart';
 import 'package:ivhelper/ui/type_chart_screen.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../support/fake_meta.dart';
 
 Future<void> _pump(WidgetTester tester) async {
   tester.view.physicalSize = const Size(400, 2400);
@@ -78,5 +85,97 @@ void main() {
     await _pick(tester, PokeType.water);
     expect(find.text('Feu en défense'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('atk-water')), findsNothing);
+  });
+
+  testWidgets('les 5 meilleurs du type en PvP, ligue au choix', (tester) async {
+    tester.view.physicalSize = const Size(400, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Map<String, Object?> sp(int dex, String name, List<String> types) =>
+        <String, Object?>{
+          'dex': dex,
+          'name': name,
+          'atk': 100,
+          'def': 100,
+          'sta': 100,
+          'types': types,
+          'fast': <String>[],
+          'charged': <String>[],
+        };
+    final repo = SpeciesRepository.fromJson(
+      jsonEncode(<Object?>[
+        sp(195, 'Maraiste', <String>['water', 'ground']),
+        sp(9, 'Tortank', <String>['water']),
+        sp(423, 'Tritosor', <String>['ground', 'water']),
+        sp(38, 'Feunard', <String>['fire']),
+      ]),
+    );
+    final meta = MetaController(
+      source: FakeMetaSource(
+        local: jsonEncode(<String, Object?>{
+          'updated': '2026-11-30',
+          'source': 'PvPoke',
+          'leagues': <String, Object?>{},
+          'order': <String, Object?>{
+            'great': <String>['Feunard', 'Maraiste (Obscur)', 'Tortank', 'Tritosor'],
+            'ultra': <String>['Tortank', 'Maraiste'],
+          },
+        }),
+      ),
+      store: MemorySettingsStore(),
+    );
+    await tester.runAsync(meta.ensureLoaded);
+    final opened = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: TypeChartScreen(
+          meta: meta,
+          repository: repo,
+          onOpen: (context, species) => opened.add(species.nameFr),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('type-leaders')), findsNothing);
+
+    await _pick(tester, PokeType.water);
+    Finder row(int i) => find.byKey(ValueKey<String>('leader-$i'));
+    Finder inRow(int i, String text) =>
+        find.descendant(of: row(i), matching: find.text(text));
+    expect(find.text('Meilleurs Eau en PvP'), findsOneWidget);
+    expect(inRow(0, 'Maraiste (Obscur)'), findsOneWidget);
+    expect(inRow(0, 'n° 2'), findsOneWidget);
+    expect(inRow(1, 'Tortank'), findsOneWidget);
+    expect(inRow(2, 'Tritosor'), findsOneWidget);
+    expect(row(3), findsNothing);
+
+    // Hyper : autre classement.
+    await tester.tap(find.byKey(const ValueKey<String>('leaders-league-ultra')));
+    await tester.pumpAndSettle();
+    expect(inRow(0, 'Tortank'), findsOneWidget);
+    expect(inRow(1, 'Maraiste'), findsOneWidget);
+
+    // Double type Eau / Sol, quel que soit l'ordre des types.
+    await _pick(tester, PokeType.ground);
+    expect(find.text('Meilleurs Eau / Sol en PvP'), findsOneWidget);
+    expect(inRow(0, 'Maraiste'), findsOneWidget);
+    expect(row(1), findsNothing);
+    await tester.tap(find.byKey(const ValueKey<String>('leaders-league-great')));
+    await tester.pumpAndSettle();
+    expect(inRow(0, 'Maraiste (Obscur)'), findsOneWidget);
+    expect(inRow(1, 'Tritosor'), findsOneWidget);
+
+    // Un appui ouvre la fiche Pokémon.
+    await tester.tap(row(1));
+    await tester.pumpAndSettle();
+    expect(opened, <String>['Tritosor']);
+
+    // Aucun Pokémon de ce double type classé.
+    await _pick(tester, PokeType.fire);
+    expect(
+      find.text('Aucun Pokémon Eau / Feu classé en Super.'),
+      findsOneWidget,
+    );
   });
 }
