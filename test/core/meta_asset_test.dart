@@ -56,4 +56,30 @@ void main() {
       }
     }
   });
+
+  test('coupes : celles du moment en tête, classement et règles', () async {
+    final data = MetaSnapshot.fromJson(
+      await rootBundle.loadString('assets/meta.json'),
+    );
+    final keys = <String>{};
+    var pastCurrent = false;
+    for (final cup in data.cups) {
+      expect(keys.add(cup.key), isTrue, reason: cup.key);
+      // Pas de coupe du moment après une autre.
+      if (!cup.current) pastCurrent = true;
+      if (cup.current) expect(pastCurrent, isFalse, reason: cup.key);
+      expect(cup.title, isNotEmpty);
+      expect(cup.rules, isNotEmpty, reason: cup.key);
+      expect(cup.entries, isNotEmpty, reason: cup.key);
+      expect(
+        cup.entries.map((e) => e.rank),
+        List<int>.generate(cup.entries.length, (i) => i + 1),
+      );
+      expect(
+        cup.order.take(cup.entries.length).toList(),
+        <String>[for (final e in cup.entries) e.name],
+        reason: cup.key,
+      );
+    }
+  });
 }

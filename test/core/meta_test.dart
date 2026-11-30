@@ -181,4 +181,86 @@ void main() {
       expect(data.fullRankOf(first.name, 'little'), isNull);
     });
   });
+
+  group('coupes', () {
+    final withCups = MetaSnapshot.fromJson(
+      fakeMetaJson(
+        cups: <Object?>[
+          fakeCup(
+            key: 'laic2027gbl-1500',
+            title: 'Coupe LAIC 2027',
+            current: true,
+            entries: <Map<String, Object?>>[
+              fakeMetaEntry(name: 'Altaria', species: 'Altaria'),
+            ],
+          ),
+          fakeCup(
+            key: 'retro-1500',
+            title: 'Coupe Rétro',
+            rules: <String>['1\u00a0500 PC au plus', 'Types exclus : Fée'],
+            entries: <Map<String, Object?>>[
+              fakeMetaEntry(name: 'Ronflex', species: 'Ronflex'),
+              fakeMetaEntry(rank: 2),
+            ],
+            order: <String>[
+              'Ronflex',
+              'Flambusard',
+              'Tortank',
+              'Flambusard (Obscur)',
+            ],
+          ),
+          fakeCup(
+            key: 'premier-10000',
+            title: 'Coupe Premier',
+            cp: 10000,
+            entries: <Map<String, Object?>>[fakeMetaEntry()],
+          ),
+          fakeCup(
+            key: 'premier-500',
+            title: 'Coupe Premier',
+            cp: 500,
+            entries: <Map<String, Object?>>[fakeMetaEntry()],
+          ),
+        ],
+      ),
+    );
+
+    test('lues dans l\'ordre, celle du moment en tête', () {
+      expect(
+        <String>[for (final c in withCups.cups) c.key],
+        <String>[
+          'laic2027gbl-1500',
+          'retro-1500',
+          'premier-10000',
+          'premier-500',
+        ],
+      );
+      final retro = withCups.cups[1];
+      expect(withCups.cups.first.current, isTrue);
+      expect(retro.current, isFalse);
+      expect(retro.title, 'Coupe Rétro');
+      expect(retro.rules, <String>['1\u00a0500 PC au plus', 'Types exclus : Fée']);
+      expect(<String>[for (final e in retro.entries) e.name],
+          <String>['Ronflex', 'Flambusard']);
+      expect(retro.entries[1].fast.id, 'INCINERATE');
+    });
+
+    test('ligue de même limite et rang dans tout le classement', () {
+      final retro = withCups.cups[1];
+      expect(retro.league, MetaLeague.great);
+      expect(retro.leagueLabel, 'Super');
+      expect(withCups.cups[2].league, MetaLeague.master);
+      expect(withCups.cups[2].leagueLabel, 'Master');
+      expect(withCups.cups[3].league, isNull);
+      expect(withCups.cups[3].leagueLabel, 'Mini');
+      expect(retro.rankOf('Flambusard'), 2);
+      expect(retro.rankOf('Flambusard (Obscur)'), 4);
+      expect(retro.rankOf('Altaria'), isNull);
+      expect(retro.order.length, 4);
+    });
+
+    test('ancienne méta : pas de coupe', () {
+      expect(data.cups, isEmpty);
+    });
+  });
 }

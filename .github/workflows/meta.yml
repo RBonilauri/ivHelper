@@ -30,6 +30,15 @@ jobs:
           done
           # Ligue Mini : seulement le classement complet (rang dans la fiche).
           curl -sSfL -o rankings-500.json "$P/rankings/all/overall/rankings-500.json"
+          # Coupes de la Ligue de combat GO (Rétro, Halloween…) : chaque coupe
+          # retenue par build_meta.py, à chaque limite de PC classée.
+          mkdir -p cups
+          for cup in $(python3 "$GITHUB_WORKSPACE/tool/build_meta.py" --cups gamemaster.json); do
+            for c in 500 1500 2500 10000; do
+              curl -sSfL -o "cups/$cup-$c.json" "$P/rankings/$cup/overall/rankings-$c.json" \
+                2>/dev/null || rm -f "cups/$cup-$c.json"
+            done
+          done
           for f in pokemon_species_names moves move_names; do
             curl -sSfLO "$A/$f.csv"
           done

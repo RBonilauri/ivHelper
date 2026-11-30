@@ -207,6 +207,40 @@ final String _metaJson = jsonEncode(<String, Object?>{
       _other(2, 'Tortank', 'water', 'EMBER', 'FLAMETHROWER'),
     ],
   },
+  'cups': <Object?>[
+    <String, Object?>{
+      'key': 'laic2027gbl-1500',
+      'title': 'Coupe LAIC 2027',
+      'cp': 1500,
+      'current': true,
+      'rules': <String>['1\u00a0500 PC au plus'],
+      'entries': <Object?>[_other(1, 'Tortank', 'water', 'EMBER', 'FLAMETHROWER')],
+      'order': <String>['Tortank'],
+    },
+    <String, Object?>{
+      'key': 'retro-1500',
+      'title': 'Coupe Rétro',
+      'cp': 1500,
+      'current': false,
+      'rules': <String>['1\u00a0500 PC au plus'],
+      'entries': <Object?>[_other(1, 'Tortank', 'water', 'EMBER', 'FLAMETHROWER')],
+      'order': <String>[
+        'Tortank',
+        'Flambusard',
+        'Altaria',
+        'Flambusard (Obscur)',
+      ],
+    },
+    <String, Object?>{
+      'key': 'premier-2500',
+      'title': 'Coupe Premier',
+      'cp': 2500,
+      'current': false,
+      'rules': <String>['2\u00a0500 PC au plus'],
+      'entries': <Object?>[_entry(1, 'EMBER', 'FLAMETHROWER')],
+      'order': <String>['Flambusard'],
+    },
+  ],
 });
 
 Future<(CollectionController, MetaController)> _setUp(
@@ -553,6 +587,28 @@ void main() {
           .data,
       '3 · 3 · 3',
     );
+  });
+
+  testWidgets('coupes : rang dans chaque coupe où il est classé',
+      (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, 'Flambusard', collection, meta);
+    String text(String key) =>
+        tester.widget<Text>(find.byKey(ValueKey<String>(key))).data!;
+    expect(find.byKey(const ValueKey<String>('pokemon-cups')), findsOneWidget);
+    expect(text('cup-title-retro-1500'), 'Coupe Rétro · Super');
+    expect(text('cup-rank-retro-1500'), 'n° 2 sur 4 · obscur n° 4');
+    expect(text('cup-rank-premier-2500'), 'n° 1 sur 1');
+    // Pas classé dans la coupe du moment : absente.
+    expect(find.byKey(const ValueKey<String>('cup-row-laic2027gbl-1500')),
+        findsNothing);
+    expect(find.byKey(const ValueKey<String>('cups-none')), findsNothing);
+  });
+
+  testWidgets('coupes : classé dans aucune', (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, 'Grolem', collection, meta);
+    expect(find.byKey(const ValueKey<String>('cups-none')), findsOneWidget);
   });
 
   testWidgets('défense et matchs, en jaune ceux que je possède',
