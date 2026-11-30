@@ -412,12 +412,17 @@ class _MetaTile extends StatelessWidget {
                               color: _ownedText,
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              'Dans ta collection · rang ${formatGrouped(owned)}',
-                              style: const TextStyle(
-                                color: _ownedText,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12,
+                            // Écran étroit ou grande police : le texte passe
+                            // à la ligne dans le fond jaune au lieu d'en
+                            // sortir.
+                            Flexible(
+                              child: Text(
+                                'Dans ta collection · rang ${formatGrouped(owned)}',
+                                style: const TextStyle(
+                                  color: _ownedText,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                           ],

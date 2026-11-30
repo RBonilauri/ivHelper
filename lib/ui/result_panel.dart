@@ -88,16 +88,23 @@ class _ResultPanelState extends State<ResultPanel> {
         const SizedBox(height: 12),
         Row(
           children: <Widget>[
-            Text(
-              'Rang ${formatGrouped(mine.rank)}',
-              style: theme.textTheme.headlineSmall,
-            ),
-            const SizedBox(width: 8),
+            // Écran étroit : « sur … » passe sous le rang au lieu de pousser
+            // l'interrupteur hors de l'écran.
             Expanded(
-              child: Text(
-                'sur ${formatGrouped(league.table.entries.length)} · '
-                '${formatPercent(mine.percent)}',
-                style: theme.textTheme.bodyMedium,
+              child: Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                children: <Widget>[
+                  Text(
+                    'Rang ${formatGrouped(mine.rank)}',
+                    style: theme.textTheme.headlineSmall,
+                  ),
+                  Text(
+                    'sur ${formatGrouped(league.table.entries.length)} · '
+                    '${formatPercent(mine.percent)}',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ],
               ),
             ),
             const Text('Détails'),
