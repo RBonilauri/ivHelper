@@ -24,6 +24,25 @@ void main() {
     }
   });
 
+  test('classement complet de chaque ligue et de la Mini, top en tête',
+      () async {
+    final data = MetaSnapshot.fromJson(
+      await rootBundle.loadString('assets/meta.json'),
+    );
+    for (final league in MetaLeague.values) {
+      final entries = data.leagues[league]!;
+      final order = data.order[league.key]!;
+      expect(order.length, greaterThanOrEqualTo(entries.length));
+      expect(
+        order.take(entries.length).toList(),
+        <String>[for (final e in entries) e.name],
+        reason: league.label,
+      );
+    }
+    expect(data.order['little'], isNotEmpty);
+    expect(data.fullRankOf(data.order['little']!.first, 'little'), 1);
+  });
+
   test('chaque espèce citée par la méta existe dans species.json', () async {
     final data = MetaSnapshot.fromJson(
       await rootBundle.loadString('assets/meta.json'),

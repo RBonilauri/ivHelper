@@ -30,8 +30,9 @@ const Color _ownedText = Color(0xFF1D2A5B);
 const String leaguesExplanation =
     'Rang 1 des IV dans chaque ligue (produit des stats, puis PC), au plus '
     'haut niveau sous la limite de PC, niveau 50 au plus, comme sur '
-    'l\'accueil. Méta : rang PvPoke de l\'espèce, et de sa forme obscure si '
-    'elle est classée.';
+    'l\'accueil. Méta : rang dans tout le classement PvPoke de la ligue '
+    '(« sur » : nombre de Pokémon classés), et celui de sa forme obscure si '
+    'elle est classée. La Mini n\'a qu\'un classement, pas de fiche méta.';
 
 /// Fiche Pokémon : stats, évolutions et leur coût, meilleurs IV par ligue,
 /// attaques, défense, matchs de la méta et exemplaires de la collection.
@@ -1049,25 +1050,21 @@ class _LeagueCard extends StatelessWidget {
   final MetaSnapshot? data;
 
   String _metaText() {
-    var board = metaLeagueOf(league);
-    if (board == null) return 'Pas de méta en Mini';
-    if (species.isMega) board = board.mega;
     final data = this.data;
+    final board = metaLeagueOf(league);
+    final key = board == null
+        ? league.key
+        : (species.isMega ? board.mega : board).key;
     if (data == null) return 'Méta en chargement';
-    int? normal;
-    int? shadow;
-    for (final e in data.leagues[board] ?? const <MetaEntry>[]) {
-      if (e.species != species.nameFr) continue;
-      if (e.shadow) {
-        shadow ??= e.rank;
-      } else {
-        normal ??= e.rank;
-      }
-    }
-    if (normal == null && shadow == null) return 'Hors méta';
-    if (normal == null) return 'Méta : obscur n° $shadow';
-    if (shadow == null) return 'Méta n° $normal';
-    return 'Méta n° $normal · obscur n° $shadow';
+    final total = data.rankedCount(key);
+    if (board == null && total == null) return 'Pas de méta en Mini';
+    final normal = data.fullRankOf(species.nameFr, key);
+    final shadow = data.fullRankOf('${species.nameFr} (Obscur)', key);
+    if (normal == null && shadow == null) return 'Non classé';
+    final of = total == null ? '' : ' sur ${formatGrouped(total)}';
+    if (normal == null) return 'Méta : obscur n° ${formatGrouped(shadow!)}$of';
+    final main = 'Méta n° ${formatGrouped(normal)}$of';
+    return shadow == null ? main : '$main · obscur n° ${formatGrouped(shadow)}';
   }
 
   @override

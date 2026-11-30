@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/core/league.dart';
 import 'package:ivhelper/core/meta.dart';
@@ -145,6 +147,38 @@ void main() {
       expect(megaLine(mega, const <Species>[], League.master), isNull);
       expect(megaLine(null, const <Species>[x], League.master), isNull);
       expect(megaLine(mega, const <Species>[x], League.little), isNull);
+    });
+  });
+
+  group('classement complet', () {
+    final full = MetaSnapshot.fromJson(
+      jsonEncode(<String, Object?>{
+        'updated': '2026-11-30',
+        'leagues': <String, Object?>{'great': <Object?>[]},
+        'order': <String, Object?>{
+          'great': <String>['Melmetal', 'Azumarill', 'Azumarill (Obscur)'],
+          'little': <String>['Venalgue'],
+        },
+      }),
+    );
+
+    test('rang dans tout le classement, Mini comprise', () {
+      expect(full.order['great'], hasLength(3));
+      expect(full.fullRankOf('Azumarill', 'great'), 2);
+      expect(full.fullRankOf('Azumarill (Obscur)', 'great'), 3);
+      expect(full.fullRankOf('Venalgue', 'little'), 1);
+      expect(full.fullRankOf('Mew', 'great'), isNull);
+      expect(full.rankedCount('great'), 3);
+      expect(full.rankedCount('little'), 1);
+      expect(full.rankedCount('ultra'), isNull);
+    });
+
+    test('sans classement complet (ancienne méta) : rang du top', () {
+      expect(data.order, isEmpty);
+      final first = data.leagues[MetaLeague.great]!.first;
+      expect(data.fullRankOf(first.name, 'great'), first.rank);
+      expect(data.rankedCount('great'), isNull);
+      expect(data.fullRankOf(first.name, 'little'), isNull);
     });
   });
 }

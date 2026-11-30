@@ -10,9 +10,13 @@ DOSSIER_SOURCES contient :
   licence MIT) ;
 - rankings-mega-1500.json, rankings-mega-2500.json, rankings-mega-10000.json
   (src/data/rankings/mega/overall/) ;
+- rankings-500.json (facultatif, ligue Mini, src/data/rankings/all/overall/) ;
 - pokemon_species_names.csv, moves.csv, move_names.csv (PokéAPI).
 
-TOP vaut 300 par défaut. Le champ « species » ne renvoie qu'à une espèce de
+TOP vaut 300 par défaut : fiches détaillées des TOP premiers par ligue
+(« leagues »). « order » donne en plus, pour chaque ligue et la Mini
+(« little »), tout le classement PvPoke (noms affichés dans l'ordre : rang =
+position + 1), pour le rang d'un Pokémon au-delà du top. Le champ « species » ne renvoie qu'à une espèce de
 species.json (dans le même dossier que SORTIE), sinon il vaut null. La date « updated » ne change que si le classement
 change, pour que la tâche planifiée ne committe que les vraies mises à jour.
 """
@@ -107,9 +111,26 @@ def build(src, top, known_species):
         }
 
     leagues = {}
-    for key, filename in LEAGUES.items():
+    order = {}
+    sources = dict(LEAGUES)
+    if os.path.exists(os.path.join(src, "rankings-500.json")):
+        sources["little"] = "rankings-500.json"
+    for key, filename in sources.items():
         path = os.path.join(src, filename)
         ranking = json.load(open(path, encoding="utf-8"))
+        names_in_order = []
+        for e in ranking:
+            sid = e["speciesId"]
+            p = pokemon.get(sid)
+            if p is None or sid not in names:
+                continue
+            elite = set(p.get("eliteMoves", []))
+            if not [m for m in (move(x, elite) for x in e.get("moveset", [])) if m]:
+                continue
+            names_in_order.append(names[sid][0])
+        order[key] = names_in_order
+        if key not in LEAGUES:
+            continue
         entries = []
         for e in ranking:
             sid = e["speciesId"]
@@ -139,25 +160,26 @@ def build(src, top, known_species):
             if len(entries) >= top:
                 break
         leagues[key] = entries
-    return leagues
+    return leagues, order
 
 
 def main(src, out, top="300"):
     species_path = os.path.join(os.path.dirname(out), "species.json")
     known_species = {s["name"] for s in json.load(open(species_path, encoding="utf-8"))}
-    leagues = build(src, int(top), known_species)
+    leagues, order = build(src, int(top), known_species)
     updated = datetime.date.today().isoformat()
     if os.path.exists(out):
         try:
             old = json.load(open(out, encoding="utf-8"))
-            if old.get("leagues") == leagues:
+            if old.get("leagues") == leagues and old.get("order") == order:
                 updated = old.get("updated", updated)
         except (ValueError, OSError):
             pass
-    data = {"updated": updated, "source": "PvPoke", "leagues": leagues}
+    data = {"updated": updated, "source": "PvPoke", "leagues": leagues, "order": order}
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"méta du {updated} : " + ", ".join(f"{k} {len(v)}" for k, v in leagues.items()))
+    print(f"méta du {updated} : " + ", ".join(f"{k} {len(v)}" for k, v in leagues.items())
+          + " ; classements complets : " + ", ".join(f"{k} {len(v)}" for k, v in order.items()))
 
 
 if __name__ == "__main__":

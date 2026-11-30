@@ -414,10 +414,67 @@ void main() {
     );
     final master = find.byKey(const ValueKey<String>('league-master'));
     expect(
-      find.descendant(of: master, matching: find.textContaining('Hors méta')),
+      find.descendant(of: master, matching: find.textContaining('Non classé')),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey<String>('league-little')), findsOneWidget);
+  });
+
+  testWidgets('ligues : rang dans tout le classement, Mini comprise',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemorySettingsStore();
+    final meta = MetaController(
+      source: FakeMetaSource(
+        local: jsonEncode(<String, Object?>{
+          'updated': '2026-11-30',
+          'source': 'PvPoke',
+          'leagues': <String, Object?>{'great': <Object?>[]},
+          'order': <String, Object?>{
+            'great': <String>[
+              'Melmetal',
+              'Azumarill',
+              'Flambusard (Obscur)',
+              'Flambusard',
+              'Ronflex',
+            ],
+            'ultra': <String>['Ronflex'],
+            'master': <String>['Ronflex', 'Flambusard'],
+            'little': <String>['Venalgue', 'Flambusard'],
+          },
+        }),
+      ),
+      store: store,
+    );
+    await tester.runAsync(meta.ensureLoaded);
+    await _pump(
+      tester,
+      'Flambusard',
+      CollectionController(repository: _repo, moves: _moves, store: store),
+      meta,
+    );
+    Finder card(String key) => find.byKey(ValueKey<String>('league-$key'));
+    expect(
+      find.descendant(
+        of: card('great'),
+        matching: find.text('Méta n° 4 sur 5 · obscur n° 3'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card('ultra'), matching: find.text('Non classé')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card('master'), matching: find.text('Méta n° 2 sur 2')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card('little'), matching: find.text('Méta n° 2 sur 2')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('attaques : toutes, celles de la méta en gras', (tester) async {
