@@ -394,6 +394,7 @@ class _MetaTile extends StatelessWidget {
                     if (owned != null) ...<Widget>[
                       const SizedBox(height: 6),
                       Container(
+                        key: const ValueKey<String>('owned-badge'),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
                           vertical: 2,
@@ -411,12 +412,17 @@ class _MetaTile extends StatelessWidget {
                               color: _ownedText,
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              'Dans ta collection · rang ${formatGrouped(owned)}',
-                              style: const TextStyle(
-                                color: _ownedText,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12,
+                            // Écran étroit ou grande police : le texte passe
+                            // à la ligne dans le fond jaune au lieu d'en
+                            // sortir.
+                            Flexible(
+                              child: Text(
+                                'Dans ta collection · rang ${formatGrouped(owned)}',
+                                style: const TextStyle(
+                                  color: _ownedText,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                           ],

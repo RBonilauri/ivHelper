@@ -832,11 +832,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             icon: const Icon(Icons.menu_book_outlined),
             onPressed: () => _openPokemon(context, species),
           ),
-          FilledButton.tonalIcon(
-            onPressed: () => _save(context),
-            icon: const Icon(Icons.bookmark_add_outlined),
-            label: const Text('Enregistrer'),
-          ),
+          // Écran étroit : bouton icône seul, pour ne pas écraser le nom.
+          if (MediaQuery.sizeOf(context).width < 380)
+            IconButton.filledTonal(
+              key: const ValueKey<String>('save-compact'),
+              tooltip: 'Enregistrer',
+              icon: const Icon(Icons.bookmark_add_outlined),
+              onPressed: () => _save(context),
+            )
+          else
+            FilledButton.tonalIcon(
+              onPressed: () => _save(context),
+              icon: const Icon(Icons.bookmark_add_outlined),
+              label: const Text('Enregistrer'),
+            ),
         ],
       ),
       const SizedBox(height: 8),
