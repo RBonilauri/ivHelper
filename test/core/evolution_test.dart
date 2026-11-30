@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/core/evolution.dart';
 import 'package:ivhelper/core/league.dart';
 import 'package:ivhelper/core/species_repository.dart';
+import 'package:ivhelper/core/sprite.dart';
 import 'package:ivhelper/core/stats.dart';
 
 Map<String, Object?> _s(
@@ -36,6 +37,7 @@ final SpeciesRepository _repo = SpeciesRepository.fromJson(
       <String, Object?>{'to': 'Dracaufeu', 'candy': 100},
     ]),
     _s(6, 'Dracaufeu', extra: <String, Object?>{
+      'sprite': 'pm6',
       'thirdMoveDust': 10000,
       'thirdMoveCandy': 25,
       'buddyDistance': 3.0,
@@ -50,7 +52,7 @@ final SpeciesRepository _repo = SpeciesRepository.fromJson(
     ]),
     _s(52, "Miaouss d'Alola", evolutions: <Map<String, Object?>>[
       <String, Object?>{'to': "Persian d'Alola", 'candy': 50},
-    ]),
+    ], extra: <String, Object?>{'sprite': 'pm52.fALOLA', 'spriteShiny': false}),
     _s(52, 'Miaouss de Galar', evolutions: <Map<String, Object?>>[
       <String, Object?>{'to': 'Berserkatt', 'candy': 50},
     ]),
@@ -179,6 +181,40 @@ void main() {
       final line = _repo.evolutionLine(_repo.findByName('Ronflex')!);
       expect(_names(line), <String>['Ronflex']);
       expect(line.via, isNull);
+    });
+  });
+
+  group('icône du jeu', () {
+    test('adresse de l\'icône normale et shiny', () {
+      final dracaufeu = _repo.findByName('Dracaufeu')!;
+      expect(dracaufeu.sprite, 'pm6');
+      expect(dracaufeu.spriteShiny, isTrue);
+      expect(
+        spriteUrl(dracaufeu),
+        'https://raw.githubusercontent.com/PokeMiners/pogo_assets/master/'
+        'Images/Pokemon%20-%20256x256/Addressable%20Assets/pm6.icon.png',
+      );
+      expect(spriteUrl(dracaufeu, shiny: true), endsWith('/pm6.s.icon.png'));
+    });
+
+    test('sans shiny ou sans icône', () {
+      final alola = _repo.findByName("Miaouss d'Alola")!;
+      expect(alola.spriteShiny, isFalse);
+      expect(spriteUrl(alola), endsWith('/pm52.fALOLA.icon.png'));
+      expect(spriteUrl(alola, shiny: true), isNull);
+      expect(spriteUrl(_repo.findByName('Ronflex')!), isNull);
+    });
+  });
+
+  group('PC max (IV 15/15/15)', () {
+    test('niveaux 40 et 50, vérifiés par un port Python', () {
+      const flambusard = Species(
+        dex: 663,
+        nameFr: 'Flambusard',
+        base: BaseStats(176, 155, 186),
+      );
+      expect(maxCp(flambusard, 40), 2205);
+      expect(maxCp(flambusard, 50), 2493);
     });
   });
 

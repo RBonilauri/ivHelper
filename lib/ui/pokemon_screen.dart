@@ -7,7 +7,9 @@ import '../core/collection.dart';
 import '../core/evolution.dart';
 import '../core/meta.dart';
 import '../core/moves.dart';
+import '../core/poke_type.dart';
 import '../core/species_repository.dart';
+import '../core/sprite.dart';
 import '../state/collection_controller.dart';
 import '../state/meta_controller.dart';
 import 'format.dart';
@@ -65,6 +67,9 @@ class PokemonScreen extends StatefulWidget {
 class _PokemonScreenState extends State<PokemonScreen> {
   /// Ligue choisie pour les attaques et les matchs, ou `null` (par défaut).
   MetaLeague? _picked;
+
+  /// Icônes shiny (en-tête et ligne évolutive).
+  bool _shiny = false;
 
   Species get _species => widget.species;
 
@@ -131,30 +136,35 @@ class _PokemonScreenState extends State<PokemonScreen> {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: <Widget>[
-                _Header(species: _species),
-                const SizedBox(height: 12),
+                _Header(
+                  species: _species,
+                  shiny: _shiny,
+                  onShiny: _species.sprite == null || !_species.spriteShiny
+                      ? null
+                      : () => setState(() => _shiny = !_shiny),
+                ),
+                const SizedBox(height: 14),
                 _Rubric(
                   key: const ValueKey<String>('pokemon-evolutions'),
+                  icon: Icons.account_tree_outlined,
                   title: 'Évolutions',
-                  child: _EvolutionTree(
+                  child: _EvolutionLine(
                     line: widget.repository.evolutionLine(_species),
                     current: _species,
+                    shiny: _shiny,
                     onOpen: (s) => _open(context, s),
                   ),
                 ),
                 _Rubric(
                   key: const ValueKey<String>('pokemon-leagues'),
+                  icon: Icons.emoji_events_outlined,
                   title: 'Meilleurs IV par ligue',
                   info: leaguesExplanation,
-                  child: Column(
-                    children: <Widget>[
-                      for (final l in League.values)
-                        _LeagueRow(species: _species, league: l, data: data),
-                    ],
-                  ),
+                  child: _LeagueGrid(species: _species, data: data),
                 ),
                 _Rubric(
                   key: const ValueKey<String>('pokemon-moves'),
+                  icon: Icons.flash_on_outlined,
                   title: 'Attaques',
                   child: _Moves(
                     species: _species,
@@ -169,6 +179,7 @@ class _PokemonScreenState extends State<PokemonScreen> {
                 const SizedBox(height: 12),
                 _Rubric(
                   key: const ValueKey<String>('pokemon-matchups'),
+                  icon: Icons.sports_kabaddi_outlined,
                   title: 'Matchs en ${board.label}',
                   child: _Matchups(
                     data: data,
@@ -184,6 +195,7 @@ class _PokemonScreenState extends State<PokemonScreen> {
                 if (rows != null)
                   _Rubric(
                     key: const ValueKey<String>('pokemon-collection'),
+                    icon: Icons.catching_pokemon,
                     title: 'Dans ta collection',
                     child: _Owned(rows: rows),
                   ),
@@ -215,11 +227,13 @@ class _PokemonScreenState extends State<PokemonScreen> {
 class _Rubric extends StatefulWidget {
   const _Rubric({
     super.key,
+    required this.icon,
     required this.title,
     required this.child,
     this.info,
   });
 
+  final IconData icon;
   final String title;
   final Widget child;
 
@@ -236,11 +250,15 @@ class _RubricState extends State<_Rubric> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final info = widget.info;
     return Card(
+      elevation: 0,
+      color: scheme.surfaceContainerLow,
       margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        padding: const EdgeInsets.fromLTRB(12, 4, 8, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -251,21 +269,32 @@ class _RubricState extends State<_Rubric> {
                     button: true,
                     expanded: _open,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(12),
                       onTap: () => setState(() => _open = !_open),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Row(
                           children: <Widget>[
+                            CircleAvatar(
+                              radius: 15,
+                              backgroundColor: scheme.primaryContainer,
+                              child: Icon(
+                                widget.icon,
+                                size: 17,
+                                color: scheme.onPrimaryContainer,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 widget.title,
-                                style: theme.textTheme.titleMedium,
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                             ),
                             Icon(
                               _open ? Icons.expand_less : Icons.expand_more,
-                              size: 20,
+                              size: 22,
                             ),
                           ],
                         ),
@@ -280,7 +309,10 @@ class _RubricState extends State<_Rubric> {
               duration: const Duration(milliseconds: 180),
               alignment: Alignment.topCenter,
               child: _open
-                  ? widget.child
+                  ? Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 4),
+                      child: widget.child,
+                    )
                   : const SizedBox(width: double.infinity),
             ),
           ],
@@ -290,63 +322,323 @@ class _RubricState extends State<_Rubric> {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.species});
+/// Icône du jeu de [species] (shiny si demandé et disponible), ou une
+/// Poké Ball grise sans icône ou hors ligne.
+class _Sprite extends StatelessWidget {
+  const _Sprite({
+    required this.species,
+    required this.shiny,
+    required this.size,
+    this.imageKey,
+  });
 
   final Species species;
+  final bool shiny;
+  final double size;
+  final Key? imageKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = SizedBox(
+      width: size,
+      height: size,
+      child: Icon(
+        Icons.catching_pokemon,
+        size: size * 0.5,
+        color: Theme.of(context)
+            .colorScheme
+            .onSurfaceVariant
+            .withValues(alpha: 0.4),
+      ),
+    );
+    final url = spriteUrl(species, shiny: shiny) ?? spriteUrl(species);
+    if (url == null) return placeholder;
+    return Image.network(
+      url,
+      key: imageKey,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      gaplessPlayback: true,
+      errorBuilder: (_, __, ___) => placeholder,
+    );
+  }
+}
+
+/// Explication du PC max, dans la bulle « i ».
+const String maxCpExplanation =
+    'PC maximal avec des IV parfaits 15/15/15 (4★, 100 %) : au niveau 40, '
+    'puis au niveau 50 (bonbons L). Le niveau 51 (meilleur ami) en ajoute '
+    'un peu.';
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.species,
+    required this.shiny,
+    required this.onShiny,
+  });
+
+  final Species species;
+  final bool shiny;
+
+  /// Bascule normal/shiny, ou `null` sans icône shiny.
+  final VoidCallback? onShiny;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     final s = species;
+    final first = typeColors[s.types.isEmpty ? PokeType.normal : s.types.first]!;
+    final second = s.types.length > 1
+        ? typeColors[s.types[1]]!
+        : Color.lerp(first, Colors.white, 0.4)!;
     final dust = s.thirdMoveDust;
     final candy = s.thirdMoveCandy;
     final km = s.buddyDistance;
-    return Card(
+    return Container(
       key: const ValueKey<String>('pokemon-header'),
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            for (final t in s.types)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 6),
-                child: TypeBadge(t, size: 40),
-              ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text('N° ${s.dex}', style: theme.textTheme.titleSmall),
-                  Text(
-                    s.types.map((t) => t.nameFr).join(' / '),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Atq ${s.base.atk} · Déf ${s.base.def} · PV ${s.base.sta}',
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  if (dust != null && candy != null)
-                    Text(
-                      '2ᵉ attaque chargée : ${formatGrouped(dust)} poussières '
-                      'et ${formatGrouped(candy)} bonbons',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  if (km != null)
-                    Text(
-                      'Copain : ${_formatKm(km)} km par bonbon',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                ],
-              ),
-            ),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[
+            first.withValues(alpha: dark ? 0.45 : 0.38),
+            second.withValues(alpha: dark ? 0.22 : 0.16),
           ],
         ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  Container(
+                    width: 124,
+                    height: 124,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: dark ? 0.08 : 0.6),
+                    ),
+                    alignment: Alignment.center,
+                    child: _Sprite(
+                      species: s,
+                      shiny: shiny,
+                      size: 108,
+                      imageKey: const ValueKey<String>('pokemon-sprite'),
+                    ),
+                  ),
+                  Positioned(
+                    right: -6,
+                    bottom: -6,
+                    child: IconButton.filledTonal(
+                      key: const ValueKey<String>('sprite-shiny'),
+                      tooltip: shiny ? 'Voir la forme normale' : 'Voir le shiny',
+                      isSelected: shiny,
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      selectedIcon: const Icon(Icons.auto_awesome),
+                      onPressed: onShiny,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'N° ${s.dex}',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: <Widget>[for (final t in s.types) TypeChip(t)],
+                    ),
+                    const SizedBox(height: 10),
+                    _StatBar(
+                      key: const ValueKey<String>('stat-atk'),
+                      label: 'Atq',
+                      value: s.base.atk,
+                      color: const Color(0xFFF08030),
+                    ),
+                    _StatBar(
+                      key: const ValueKey<String>('stat-def'),
+                      label: 'Déf',
+                      value: s.base.def,
+                      color: const Color(0xFF6890F0),
+                    ),
+                    _StatBar(
+                      key: const ValueKey<String>('stat-sta'),
+                      label: 'PV',
+                      value: s.base.sta,
+                      color: const Color(0xFF59B95C),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _MaxCpTile(
+                  key: const ValueKey<String>('max-cp-40'),
+                  level: 40,
+                  cp: maxCp(s, 40),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MaxCpTile(
+                  key: const ValueKey<String>('max-cp-50'),
+                  level: 50,
+                  cp: maxCp(s, 50),
+                ),
+              ),
+              const InfoButton(
+                maxCpExplanation,
+                key: ValueKey<String>('info-max-cp'),
+              ),
+            ],
+          ),
+          if ((dust != null && candy != null) || km != null) ...<Widget>[
+            const SizedBox(height: 10),
+            if (dust != null && candy != null)
+              _InfoLine(
+                icon: Icons.add_circle_outline,
+                text: '2ᵉ attaque chargée : ${formatGrouped(dust)} poussières '
+                    'et ${formatGrouped(candy)} bonbons',
+              ),
+            if (km != null)
+              _InfoLine(
+                icon: Icons.directions_walk,
+                text: 'Copain : ${_formatKm(km)} km par bonbon',
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StatBar extends StatelessWidget {
+  const _StatBar({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final int value;
+  final Color color;
+
+  /// Stat de base qui remplit la barre (rares au-delà : Leuphorie, méga).
+  static const double _full = 320;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 30,
+            child: Text(label, style: theme.textTheme.labelMedium),
+          ),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: (value / _full).clamp(0.04, 1.0),
+                minHeight: 8,
+                color: color,
+                backgroundColor:
+                    theme.colorScheme.onSurface.withValues(alpha: 0.08),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 38,
+            child: Text(
+              '$value',
+              textAlign: TextAlign.end,
+              style: theme.textTheme.labelLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MaxCpTile extends StatelessWidget {
+  const _MaxCpTile({super.key, required this.level, required this.cp});
+
+  final int level;
+  final int cp;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'PC max · niv. $level',
+            style: theme.textTheme.labelSmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          Text(
+            formatGrouped(cp),
+            style: theme.textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Expanded(child: Text(text, style: theme.textTheme.bodySmall)),
+        ],
       ),
     );
   }
@@ -356,20 +648,37 @@ String _formatKm(double km) => km == km.roundToDouble()
     ? km.toInt().toString()
     : km.toString().replaceAll('.', ',');
 
-class _EvolutionTree extends StatelessWidget {
-  const _EvolutionTree({
+/// Stades suivants (sans les méga) d'un nœud de la ligne évolutive.
+List<EvolutionNode> _stages(EvolutionNode node) => <EvolutionNode>[
+      for (final c in node.children)
+        if (!c.species.isMega) c,
+    ];
+
+/// Méga-évolutions de toute la ligne.
+List<EvolutionNode> _megas(EvolutionNode node) => <EvolutionNode>[
+      for (final c in node.children)
+        if (c.species.isMega) c else ..._megas(c),
+    ];
+
+/// Ligne évolutive compacte : stades côte à côte, coût sur les flèches,
+/// embranchements (Évoli) en cartes, méga en pastilles.
+class _EvolutionLine extends StatelessWidget {
+  const _EvolutionLine({
     required this.line,
     required this.current,
+    required this.shiny,
     required this.onOpen,
   });
 
   final EvolutionNode line;
   final Species current;
+  final bool shiny;
   final ValueChanged<Species> onOpen;
 
   @override
   Widget build(BuildContext context) {
-    if (line.children.isEmpty) {
+    final megas = _megas(line);
+    if (_stages(line).isEmpty && megas.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 4),
         child: Text(
@@ -380,153 +689,332 @@ class _EvolutionTree extends StatelessWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: _rows(line, 0),
-    );
-  }
-
-  List<Widget> _rows(EvolutionNode node, int depth) => <Widget>[
-        _EvolutionRow(
-          node: node,
-          depth: depth,
-          current: node.species.nameFr == current.nameFr,
+      children: <Widget>[
+        _Branch(
+          node: line,
+          leading: false,
+          current: current,
+          shiny: shiny,
           onOpen: onOpen,
         ),
-        for (final c in node.children) ..._rows(c, depth + 1),
-      ];
+        if (megas.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final m in megas)
+                _MegaChip(
+                  species: m.species,
+                  current: m.species.nameFr == current.nameFr,
+                  shiny: shiny,
+                  onOpen: onOpen,
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
 }
 
-class _EvolutionRow extends StatelessWidget {
-  const _EvolutionRow({
+/// Suite de stades à partir de [node] tant qu'il n'y a qu'une évolution,
+/// puis les embranchements en cartes.
+class _Branch extends StatelessWidget {
+  const _Branch({
     required this.node,
-    required this.depth,
+    required this.leading,
     required this.current,
+    required this.shiny,
     required this.onOpen,
   });
 
   final EvolutionNode node;
-  final int depth;
-  final bool current;
+
+  /// Vrai pour commencer par la flèche qui mène à [node].
+  final bool leading;
+  final Species current;
+  final bool shiny;
   final ValueChanged<Species> onOpen;
 
-  /// Coût affiché au-dessus du stade : bonbons et conditions, énergie méga.
-  List<(String, bool)> get _costs {
-    final s = node.species;
-    final via = node.via;
-    if (via != null) {
-      final candy = via.candyLabel;
-      final details = via.details;
-      if (candy == null && details.isEmpty) {
-        return const <(String, bool)>[('Coût inconnu', false)];
-      }
-      return <(String, bool)>[
-        if (candy != null) (candy, true),
-        for (final d in details) (d, false),
-      ];
-    }
-    if (!s.isMega) return const <(String, bool)>[];
-    final energy = s.megaEnergy;
-    final next = s.megaEnergyNext;
-    final move = s.megaMove;
-    return <(String, bool)>[
-      if (energy != null)
-        (
-          next == null
-              ? '$energy énergie méga'
-              : '$energy énergie méga (ensuite $next)',
-          true,
-        )
-      else
-        ('Méga-évolution', true),
-      if (move != null) ('Avec l\'attaque $move', false),
+  Widget _node(EvolutionNode n) => _EvoNode(
+        species: n.species,
+        current: n.species.nameFr == current.nameFr,
+        shiny: shiny,
+        onOpen: onOpen,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final chain = <Widget>[
+      if (leading) _EvoArrow(via: node.via),
+      _node(node),
     ];
+    var n = node;
+    while (true) {
+      final next = _stages(n);
+      if (next.length != 1) break;
+      n = next.single;
+      chain
+        ..add(_EvoArrow(via: n.via))
+        ..add(_node(n));
+    }
+    final branches = _stages(n);
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: chain,
+          ),
+        ),
+        if (branches.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final b in branches)
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest
+                          .withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: _Branch(
+                      node: b,
+                      leading: true,
+                      current: current,
+                      shiny: shiny,
+                      onOpen: onOpen,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
+}
+
+class _EvoNode extends StatelessWidget {
+  const _EvoNode({
+    required this.species,
+    required this.current,
+    required this.shiny,
+    required this.onOpen,
+  });
+
+  final Species species;
+  final bool current;
+  final bool shiny;
+  final ValueChanged<Species> onOpen;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final s = node.species;
-    final costs = _costs;
-    return Padding(
-      padding: EdgeInsetsDirectional.only(start: depth * 18.0, bottom: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          if (costs.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Icon(
-                    s.isMega && node.via == null
-                        ? Icons.bolt
-                        : Icons.subdirectory_arrow_right,
-                    size: 18,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 2,
-                      children: <Widget>[
-                        for (final (text, strong) in costs)
-                          Text(
-                            text,
-                            style: strong
-                                ? theme.textTheme.bodySmall
-                                    ?.copyWith(fontWeight: FontWeight.w700)
-                                : theme.textTheme.bodySmall,
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
+    final scheme = theme.colorScheme;
+    return InkWell(
+      key: ValueKey<String>('evo-${species.nameFr}'),
+      borderRadius: BorderRadius.circular(14),
+      onTap: current ? null : () => onOpen(species),
+      child: SizedBox(
+        width: 82,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: <Widget>[
+              Container(
+                width: 60,
+                height: 60,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: current
+                      ? scheme.primaryContainer
+                      : scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+                  border: current
+                      ? Border.all(color: scheme.primary, width: 2)
+                      : null,
+                ),
+                child: _Sprite(species: species, shiny: shiny, size: 50),
               ),
-            ),
-          InkWell(
-            key: ValueKey<String>('evo-${s.nameFr}'),
-            borderRadius: BorderRadius.circular(8),
-            onTap: current ? null : () => onOpen(s),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: current
-                    ? theme.colorScheme.primaryContainer
-                    : theme.colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(8),
+              const SizedBox(height: 4),
+              Text(
+                species.nameFr,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: current ? FontWeight.w800 : FontWeight.w500,
+                ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  for (final t in s.types)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 4),
-                      child: TypeBadge(t, size: 20),
-                    ),
-                  Text(
-                    s.nameFr,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: current ? FontWeight.w800 : FontWeight.w500,
-                    ),
-                  ),
-                  if (!current) ...<Widget>[
-                    const SizedBox(width: 2),
-                    const Icon(Icons.chevron_right, size: 18),
-                  ],
-                ],
-              ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _LeagueRow extends StatelessWidget {
-  const _LeagueRow({
+/// Flèche entre deux stades, avec le coût de l'évolution.
+class _EvoArrow extends StatelessWidget {
+  const _EvoArrow({required this.via});
+
+  final Evolution? via;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final via = this.via;
+    final candy = via?.candyLabel;
+    final details = via?.details ?? const <String>[];
+    return SizedBox(
+      width: 96,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Column(
+          children: <Widget>[
+            Icon(
+              Icons.arrow_forward_rounded,
+              size: 20,
+              color: theme.colorScheme.primary,
+            ),
+            if (candy != null)
+              Text(
+                candy,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            for (final d in details)
+              Text(
+                d,
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall,
+              ),
+            if (candy == null && details.isEmpty)
+              Text(
+                'Coût inconnu',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelSmall,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MegaChip extends StatelessWidget {
+  const _MegaChip({
+    required this.species,
+    required this.current,
+    required this.shiny,
+    required this.onOpen,
+  });
+
+  final Species species;
+  final bool current;
+  final bool shiny;
+  final ValueChanged<Species> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final energy = species.megaEnergy;
+    final next = species.megaEnergyNext;
+    final move = species.megaMove;
+    return InkWell(
+      key: ValueKey<String>('evo-${species.nameFr}'),
+      borderRadius: BorderRadius.circular(16),
+      onTap: current ? null : () => onOpen(species),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+        decoration: BoxDecoration(
+          color: _owned.withValues(alpha: current ? 0.45 : 0.22),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            _Sprite(species: species, shiny: shiny, size: 40),
+            const SizedBox(width: 6),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  species.nameFr,
+                  style: theme.textTheme.labelLarge
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  energy == null
+                      ? 'Méga-évolution'
+                      : next == null
+                          ? '$energy énergie méga'
+                          : '$energy énergie méga (ensuite $next)',
+                  style: theme.textTheme.labelSmall,
+                ),
+                if (move != null)
+                  Text(
+                    'Avec l\'attaque $move',
+                    style: theme.textTheme.labelSmall,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Couleur de chaque ligue, comme dans le jeu.
+const Map<League, Color> _leagueColors = <League, Color>{
+  League.little: Color(0xFFE5578B),
+  League.great: Color(0xFF2F7DE1),
+  League.ultra: Color(0xFFE2A400),
+  League.master: Color(0xFF8E4FD1),
+};
+
+class _LeagueGrid extends StatelessWidget {
+  const _LeagueGrid({required this.species, required this.data});
+
+  final Species species;
+  final MetaSnapshot? data;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final two = constraints.maxWidth >= 330;
+          final width =
+              two ? (constraints.maxWidth - 8) / 2 : constraints.maxWidth;
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final l in League.values)
+                SizedBox(
+                  width: width,
+                  child: _LeagueCard(species: species, league: l, data: data),
+                ),
+            ],
+          );
+        },
+      );
+}
+
+class _LeagueCard extends StatelessWidget {
+  const _LeagueCard({
     required this.species,
     required this.league,
     required this.data,
@@ -561,35 +1049,71 @@ class _LeagueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final color = _leagueColors[league]!;
     final b = leagueBest(species, league);
     final iv = b.iv;
+    final meta = _metaText();
+    final ranked = meta.startsWith('Méta');
     return Container(
       key: ValueKey<String>('league-${league.key}'),
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(10),
+        color: color.withValues(alpha: 0.12),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.emoji_events, size: 16, color: color),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  league.label,
+                  style: theme.textTheme.labelLarge
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text(
+                league.capLabel,
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
           Text(
-            '${league.label} (${league.capLabel})',
-            style: theme.textTheme.labelLarge
-                ?.copyWith(fontWeight: FontWeight.w700),
+            '${iv.atk}/${iv.def}/${iv.sta}',
+            style: theme.textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w800),
           ),
           Text(
-            '${iv.atk}/${iv.def}/${iv.sta} · niv. ${formatLevel(b.level)} · '
-            '${formatGrouped(b.cp)} PC',
-            style: theme.textTheme.bodyMedium,
+            'niv. ${formatLevel(b.level)} · ${formatGrouped(b.cp)} PC',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(fontWeight: FontWeight.w600),
           ),
           Text(
             'Atq ${formatStat(b.atk)} · Déf ${formatStat(b.def)} · PV ${b.hp}',
-            style: theme.textTheme.bodySmall,
+            style: theme.textTheme.labelSmall,
           ),
-          Text(_metaText(), style: theme.textTheme.bodySmall),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: ranked
+                  ? color.withValues(alpha: 0.25)
+                  : theme.colorScheme.onSurface.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              meta,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontWeight: ranked ? FontWeight.w700 : FontWeight.w400,
+              ),
+            ),
+          ),
         ],
       ),
     );
