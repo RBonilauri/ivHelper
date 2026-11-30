@@ -549,6 +549,34 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('méta : le badge « Dans ta collection » tient dans son fond',
+      (tester) async {
+    await _pumpApp(tester);
+    await tester.enterText(find.byType(TextField).first, 'Flambusard');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Enregistrer dans la collection'));
+    await tester.tap(find.text('Enregistrer dans la collection'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    // Écran étroit : le texte passait sous la note et sortait du fond jaune.
+    tester.view.physicalSize = const Size(330, 2200);
+    await tester.tap(find.byKey(const ValueKey<String>('nav-meta')));
+    await tester.pumpAndSettle();
+    final badge = find.byKey(const ValueKey<String>('owned-badge'));
+    expect(badge, findsOneWidget);
+    final text = find.descendant(
+      of: badge,
+      matching: find.textContaining('Dans ta collection'),
+    );
+    final box = tester.getRect(badge);
+    final label = tester.getRect(text);
+    expect(label.right, lessThanOrEqualTo(box.right));
+    expect(label.bottom, lessThanOrEqualTo(box.bottom));
+  });
+
   testWidgets('le bandeau « Voir » disparaît après 5 secondes', (tester) async {
     await _pumpApp(tester);
     await tester.enterText(find.byType(TextField).first, 'Flambusard');

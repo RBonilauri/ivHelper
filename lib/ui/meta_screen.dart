@@ -394,6 +394,7 @@ class _MetaTile extends StatelessWidget {
                     if (owned != null) ...<Widget>[
                       const SizedBox(height: 6),
                       Container(
+                        key: const ValueKey<String>('owned-badge'),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
                           vertical: 2,
