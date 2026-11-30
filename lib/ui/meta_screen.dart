@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../core/meta.dart';
 import '../core/moves.dart';
 import '../core/poke_type.dart';
+import '../core/species_repository.dart';
 import '../state/meta_controller.dart';
 import 'format.dart';
 import 'move_line.dart';
+import 'pokemon_sprite.dart';
 import 'search_field.dart';
 import 'type_badge.dart';
 import 'type_filter_row.dart';
@@ -26,7 +28,15 @@ class MetaActions {
     required this.ownedRank,
     this.moves,
     this.openPokemon,
+    this.speciesOf,
   });
+
+  /// Espèce exactement nommée (icône du Pokémon), ou `null`.
+  final Species? Function(String name)? speciesOf;
+
+  /// Espèce d'une entrée de la méta, pour son icône.
+  Species? speciesFor(MetaEntry entry) =>
+      speciesOf?.call(entry.species ?? entry.name.replaceFirst(' (Obscur)', ''));
 
   /// Ouvre la fiche Pokémon de l'espèce nommée, ou `null` (bouton absent).
   final void Function(BuildContext context, String speciesName)? openPokemon;
@@ -158,6 +168,7 @@ class _MetaScreenState extends State<MetaScreen> {
                 final e = entries[i - 1];
                 return _MetaTile(
                   entry: e,
+                  species: widget.actions.speciesFor(e),
                   ownedRank: widget.actions.ownedRank(e, _board),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -296,6 +307,7 @@ class _MetaScreenState extends State<MetaScreen> {
 class _MetaTile extends StatelessWidget {
   const _MetaTile({
     required this.entry,
+    required this.species,
     required this.ownedRank,
     required this.onTap,
   });
@@ -303,6 +315,9 @@ class _MetaTile extends StatelessWidget {
   final MetaEntry entry;
   final int? ownedRank;
   final VoidCallback onTap;
+
+  /// Espèce de l'entrée (icône), ou `null`.
+  final Species? species;
 
   @override
   Widget build(BuildContext context) {
@@ -330,13 +345,24 @@ class _MetaTile extends StatelessWidget {
           child: Row(
             children: <Widget>[
               SizedBox(
-                width: 36,
+                width: 34,
                 child: Text(
                   '${entry.rank}',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
+              ),
+              Container(
+                width: 52,
+                height: 52,
+                margin: const EdgeInsetsDirectional.only(end: 10),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: theme.colorScheme.surface.withValues(alpha: 0.7),
+                ),
+                child: PokemonSprite(species, size: 46),
               ),
               Expanded(
                 child: Column(
@@ -461,10 +487,12 @@ class MetaDetailScreen extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
+                PokemonSprite(actions.speciesFor(entry), size: 80),
+                const SizedBox(width: 8),
                 for (final t in entry.types)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: TypeBadge(t, size: 40),
+                    child: TypeBadge(t, size: 32),
                   ),
                 const Spacer(),
                 Column(

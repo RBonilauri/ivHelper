@@ -179,9 +179,7 @@ void main() {
 
   testWidgets('le team builder analyse un Pokémon choisi', (tester) async {
     await _pumpApp(tester);
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Team builder'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-team')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(
@@ -213,9 +211,7 @@ void main() {
   testWidgets('la méta propose d\'ajouter à l\'équipe et de voir les IV',
       (tester) async {
     await _pumpApp(tester);
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Méta'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-meta')));
     await tester.pumpAndSettle();
     // Date et état dans le « i » : pas d'erreur, donc rien en clair.
     expect(find.textContaining('mis à jour le'), findsNothing);
@@ -253,6 +249,64 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('barre d\'onglets : Rang, Collection, Méta, Équipe, Outils',
+      (tester) async {
+    await _pumpApp(tester);
+    for (final key in <String>[
+      'nav-rank',
+      'nav-collection',
+      'nav-meta',
+      'nav-team',
+      'nav-tools',
+    ]) {
+      expect(find.byKey(ValueKey<String>(key)), findsOneWidget, reason: key);
+    }
+    // Rang par défaut.
+    expect(find.text('Pokémon (nom ou numéro)'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('collection-search')), findsOneWidget);
+    expect(find.text('Pokémon (nom ou numéro)'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey<String>('nav-team')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('best-team')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('nav-tools')));
+    await tester.pumpAndSettle();
+    for (final key in <String>[
+      'tool-overlay',
+      'tool-search',
+      'tool-types',
+      'tool-settings',
+    ]) {
+      expect(find.byKey(ValueKey<String>(key)), findsOneWidget, reason: key);
+    }
+    await tester.tap(find.byKey(const ValueKey<String>('tool-types')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('type-pick-fire')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // Réglages : le menu s'ouvre depuis les outils.
+    await tester.tap(find.byKey(const ValueKey<String>('tool-settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mode d\'affichage'), findsOneWidget);
+    // Le menu ne mène plus à la collection, à la méta ni à l'équipe.
+    expect(find.text('Ma collection'), findsNothing);
+    expect(find.text('Team builder'), findsNothing);
+    await tester.tapAt(const Offset(10, 300));
+    await tester.pumpAndSettle();
+
+    // Retour Android : revient à l'onglet Rang.
+    await tester.tap(find.byKey(const ValueKey<String>('nav-meta')));
+    await tester.pumpAndSettle();
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
+    expect(find.text('Pokémon (nom ou numéro)'), findsOneWidget);
+  });
+
   testWidgets('fiche Pokémon demandée par la pastille', (tester) async {
     final actions = FakeLaunchActions(pendingPokemon: 'Flambusard');
     await _pumpApp(tester, launchActions: actions);
@@ -279,9 +333,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Méta'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-meta')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('meta-1')));
     await tester.pumpAndSettle();
@@ -318,9 +370,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ma collection'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
     await tester.pumpAndSettle();
     expect(find.text('1 Pokémon sur 1'), findsOneWidget);
     expect(find.text('Hyper · rang 21'), findsOneWidget);
@@ -376,9 +426,7 @@ void main() {
     await tester.ensureVisible(find.text('Enregistrer dans la collection'));
     await tester.tap(find.text('Enregistrer dans la collection'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ma collection'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
     await tester.pumpAndSettle();
     // Une seule étiquette dorée, sans badge « ★ Rang 1 » en doublon.
     expect(find.text('★ Master · rang 1'), findsOneWidget);
@@ -399,9 +447,7 @@ void main() {
     await tester.ensureVisible(find.text('Enregistrer dans la collection'));
     await tester.tap(find.text('Enregistrer dans la collection'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Méta'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-meta')));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
@@ -454,9 +500,7 @@ void main() {
     await tester.ensureVisible(find.text('Enregistrer dans la collection'));
     await tester.tap(find.text('Enregistrer dans la collection'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Team builder'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-team')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Importer de ma collection').first);
@@ -488,9 +532,7 @@ void main() {
     await tester.ensureVisible(find.text('Enregistrer dans la collection'));
     await tester.tap(find.text('Enregistrer dans la collection'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Méta'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-meta')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Dans ta collection'), findsNothing);
     await tester.pump(const Duration(seconds: 10));
@@ -517,9 +559,7 @@ void main() {
   testWidgets('le bilan d\'équipe montre la couverture offensive',
       (tester) async {
     await _pumpApp(tester);
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Team builder'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-team')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(
@@ -627,9 +667,7 @@ void main() {
     await tester.ensureVisible(find.text('Enregistrer dans la collection'));
     await tester.tap(find.text('Enregistrer dans la collection'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ma collection'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('filters-toggle')));
     await tester.pumpAndSettle();
@@ -706,9 +744,7 @@ void main() {
     await tester.ensureVisible(find.text('Enregistrer dans la collection'));
     await tester.tap(find.text('Enregistrer dans la collection'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ma collection'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Flambusard').first);
     await tester.pumpAndSettle();
@@ -771,9 +807,7 @@ void main() {
     await tester.tap(find.text('Enregistrer dans la collection'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 6));
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Méta'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-meta')));
     await tester.pumpAndSettle();
 
     final flambusard = find.byKey(const ValueKey<String>('meta-1'));
@@ -825,9 +859,7 @@ void main() {
     await tester.tap(find.text('Enregistrer dans la collection'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 6));
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ma collection'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Flambusard').first);
     await tester.pumpAndSettle();
@@ -863,9 +895,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 6));
     }
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ma collection'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
     await tester.pumpAndSettle();
     expect(find.text('2 Pokémon sur 2'), findsOneWidget);
 
@@ -903,9 +933,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 6));
     }
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ma collection'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
     await tester.pumpAndSettle();
     expect(find.text('2 Pokémon sur 2'), findsOneWidget);
     expect(find.text('Attaques'), findsNothing);
@@ -987,9 +1015,7 @@ void main() {
     await tester.tap(find.text('Enregistrer dans la collection'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 6));
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ma collection'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Flambusard').first);
     await tester.pumpAndSettle();
@@ -1018,9 +1044,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     await tester.pump(const Duration(seconds: 6));
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ma collection'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
     await tester.pumpAndSettle();
     // Largeur d'un téléphone pour la collection.
     tester.view.physicalSize = const Size(360, 1600);
@@ -1106,9 +1130,7 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ma collection'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
     await tester.pumpAndSettle();
     expect(find.text('2 Pokémon sur 2'), findsOneWidget);
   });
@@ -1405,9 +1427,7 @@ void main() {
     await tester.ensureVisible(find.text('Enregistrer dans la collection'));
     await tester.tap(find.text('Enregistrer dans la collection'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ma collection'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
     await tester.pumpAndSettle();
     final search = find.descendant(
       of: find.byKey(const ValueKey<String>('collection-search')),
@@ -1495,9 +1515,7 @@ void main() {
         ],
       ),
     );
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Méta'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-meta')));
     await tester.pumpAndSettle();
     Finder first(String text) => find.descendant(
           of: find.byKey(const ValueKey<String>('meta-1')),
@@ -1561,9 +1579,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Enregistrée sous Dracaufeu, avec la forme méga jouée.
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ma collection'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
     await tester.pumpAndSettle();
     // Filtre « Méga uniquement ».
     await tester.tap(find.byKey(const ValueKey<String>('filters-toggle')));
@@ -1581,13 +1597,9 @@ void main() {
     );
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.pageBack();
-    await tester.pumpAndSettle();
 
     // Reconnue dans la ligue Super méga.
-    await tester.tap(find.byTooltip('Paramètres'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Méta'));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-meta')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('meta-mega')));
     await tester.pumpAndSettle();

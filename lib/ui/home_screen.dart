@@ -23,13 +23,14 @@ import 'iv_bar.dart';
 import 'iv_logo.dart';
 import 'meta_screen.dart';
 import 'pokemon_screen.dart';
+import 'pokemon_sprite.dart';
 import 'result_panel.dart';
 import 'save_pokemon_sheet.dart';
 import 'search_field.dart';
 import 'search_string_screen.dart';
 import 'settings_drawer.dart';
 import 'team_builder_screen.dart';
-import 'type_badge.dart';
+import 'tools_screen.dart';
 import 'type_chart_screen.dart';
 import 'update_banner.dart';
 
@@ -157,29 +158,41 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
   }
 
-  void _openCollection(BuildContext context) {
-    unawaited(
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => CollectionScreen(
-            collection: _collection,
-            onOpen: _openEntry,
-            metaMoves: _metaMoves,
-            metaLink: CollectionMetaLink(
-              entryFor: (entry, league) => _meta.data?.entryFor(
-                entry.speciesName,
-                league,
-                shadow: entry.shadow == ShadowState.shadow,
-              ),
-              actions: _metaActions,
-              rankOf: (name, league) =>
-                  _meta.data?.entryFor(name, league)?.rank,
-            ),
-          ),
-        ),
-      ),
-    );
+  /// Onglets de la barre du bas.
+  static const int _rankTab = 0;
+  static const int _collectionTab = 1;
+  static const int _metaTab = 2;
+  static const int _teamTab = 3;
+  static const int _toolsTab = 4;
+
+  /// Onglet affiché.
+  int _tab = _rankTab;
+
+  /// Onglets déjà ouverts : construits à la première visite, puis gardés.
+  final Set<int> _visited = <int>{_rankTab};
+
+  /// Coquille (barre d'onglets et menu des réglages).
+  final GlobalKey<ScaffoldState> _shell = GlobalKey<ScaffoldState>();
+
+  /// Affiche l'onglet [tab], par-dessus aucune page.
+  void _goTab(int tab) {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) navigator.popUntil((route) => route.isFirst);
+    setState(() {
+      _tab = tab;
+      _visited.add(tab);
+    });
   }
+
+  CollectionMetaLink get _collectionMetaLink => CollectionMetaLink(
+        entryFor: (entry, league) => _meta.data?.entryFor(
+          entry.speciesName,
+          league,
+          shadow: entry.shadow == ShadowState.shadow,
+        ),
+        actions: _metaActions,
+        rankOf: (name, league) => _meta.data?.entryFor(name, league)?.rank,
+      );
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -238,7 +251,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _openEntry(BuildContext context, CollectionEntry entry) {
     final species = widget.repository.findByName(entry.speciesName);
     if (species == null) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    _goTab(_rankTab);
     _show(species, entry.iv, maxLevel: entry.maxLevel);
   }
 
@@ -278,27 +291,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   action: SnackBarAction(
                     label: 'Voir',
                     onPressed: () {
-                      if (context.mounted) _openCollection(context);
+                      if (mounted) _goTab(_collectionTab);
                     },
                   ),
                 ),
               );
           },
-        ),
-      ),
-    );
-  }
-
-  void _openTeam(BuildContext context) {
-    unawaited(
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => TeamBuilderScreen(
-            team: _team,
-            collection: _collection,
-            meta: _meta,
-            openPokemon: _openPokemon,
-          ),
         ),
       ),
     );
@@ -387,6 +385,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         addToTeam: (context, entry) => unawaited(_addToTeam(context, entry)),
         moves: widget.moves,
         openPokemon: _openPokemonNamed,
+        speciesOf: widget.repository.exact,
       );
 
   /// Ouvre la fiche Pokémon de [species].
@@ -489,7 +488,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         action: SnackBarAction(
           label: 'Voir',
           onPressed: () {
-            if (context.mounted) _openTeam(context);
+            if (mounted) _goTab(_teamTab);
           },
         ),
       ),
@@ -512,6 +511,125 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // Retour Android : d'un autre onglet, on revient à l'onglet Rang avant
+    // de quitter l'appli.
+    return PopScope(
+      canPop: _tab == _rankTab,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goTab(_rankTab);
+      },
+      child: Scaffold(
+        key: _shell,
+        endDrawer: SettingsDrawer(
+          settings: widget.settings,
+          onStartOverlay: () => unawaited(_startOverlay(context)),
+          onOpenSearch: () => _openSearch(context),
+          onExportAccount: () => unawaited(_exportAccount(context)),
+          onImportAccount: () => unawaited(_importAccount(context)),
+          update: _update,
+          gameDataUpdated: widget.gameDataUpdated,
+          onOpenTypes: () => _openTypes(context),
+        ),
+        body: IndexedStack(
+          index: _tab,
+          children: <Widget>[
+            _rankPage(context),
+            if (_visited.contains(_collectionTab))
+              CollectionScreen(
+                collection: _collection,
+                onOpen: _openEntry,
+                metaMoves: _metaMoves,
+                metaLink: _collectionMetaLink,
+              )
+            else
+              const SizedBox.shrink(),
+            if (_visited.contains(_metaTab))
+              MetaScreen(
+                meta: _meta,
+                collectionChanges: _collection,
+                actions: _metaActions,
+              )
+            else
+              const SizedBox.shrink(),
+            if (_visited.contains(_teamTab))
+              TeamBuilderScreen(
+                team: _team,
+                collection: _collection,
+                meta: _meta,
+                openPokemon: _openPokemon,
+              )
+            else
+              const SizedBox.shrink(),
+            if (_visited.contains(_toolsTab))
+              ToolsScreen(
+                onOpenTypes: () => _openTypes(context),
+                onOpenSearch: () => _openSearch(context),
+                onStartOverlay: () => unawaited(_startOverlay(context)),
+                onOpenSettings: () => _shell.currentState?.openEndDrawer(),
+              )
+            else
+              const SizedBox.shrink(),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: _goTab,
+          destinations: const <Widget>[
+            NavigationDestination(
+              key: ValueKey<String>('nav-rank'),
+              icon: Icon(Icons.query_stats_outlined),
+              selectedIcon: Icon(Icons.query_stats),
+              label: 'Rang',
+            ),
+            NavigationDestination(
+              key: ValueKey<String>('nav-collection'),
+              icon: Icon(Icons.collections_bookmark_outlined),
+              selectedIcon: Icon(Icons.collections_bookmark),
+              label: 'Collection',
+            ),
+            NavigationDestination(
+              key: ValueKey<String>('nav-meta'),
+              icon: Icon(Icons.emoji_events_outlined),
+              selectedIcon: Icon(Icons.emoji_events),
+              label: 'Méta',
+            ),
+            NavigationDestination(
+              key: ValueKey<String>('nav-team'),
+              icon: Icon(Icons.groups_outlined),
+              selectedIcon: Icon(Icons.groups),
+              label: 'Équipe',
+            ),
+            NavigationDestination(
+              key: ValueKey<String>('nav-tools'),
+              icon: Icon(Icons.handyman_outlined),
+              selectedIcon: Icon(Icons.handyman),
+              label: 'Outils',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openSearch(BuildContext context) => unawaited(
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SearchStringScreen(
+              repository: widget.repository,
+              moves: widget.moves,
+            ),
+          ),
+        ),
+      );
+
+  void _openTypes(BuildContext context) => unawaited(
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const TypeChartScreen()),
+        ),
+      );
+
+  /// Onglet Rang : recherche d'une espèce, IV et classement.
+  Widget _rankPage(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Row(
@@ -522,44 +640,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ],
         ),
         actions: <Widget>[
-          Builder(
-            builder: (context) => IconButton(
-              tooltip: 'Paramètres',
-              icon: const Icon(Icons.menu),
-              onPressed: () => Scaffold.of(context).openEndDrawer(),
-            ),
+          IconButton(
+            tooltip: 'Paramètres',
+            icon: const Icon(Icons.menu),
+            onPressed: () => _shell.currentState?.openEndDrawer(),
           ),
         ],
-      ),
-      endDrawer: SettingsDrawer(
-        settings: widget.settings,
-        onOpenTeam: () => _openTeam(context),
-        onOpenCollection: () => _openCollection(context),
-        onStartOverlay: () => unawaited(_startOverlay(context)),
-        onOpenSearch: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => SearchStringScreen(
-              repository: widget.repository,
-              moves: widget.moves,
-            ),
-          ),
-        ),
-        onExportAccount: () => unawaited(_exportAccount(context)),
-        onImportAccount: () => unawaited(_importAccount(context)),
-        update: _update,
-        gameDataUpdated: widget.gameDataUpdated,
-        onOpenMeta: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => MetaScreen(
-              meta: _meta,
-              collectionChanges: _collection,
-              actions: _metaActions,
-            ),
-          ),
-        ),
-        onOpenTypes: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const TypeChartScreen()),
-        ),
       ),
       body: SafeArea(
         child: ListenableBuilder(
@@ -711,9 +797,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             if (widget.repository.findByName(h.speciesName) case final s?)
               ActionChip(
                 key: ValueKey<String>('recent-${h.speciesName}'),
-                avatar: s.types.isEmpty
-                    ? null
-                    : ExcludeSemantics(child: TypeBadge(s.types.first, size: 22)),
+                avatar: ExcludeSemantics(child: PokemonSprite(s, size: 24)),
                 label: Text(
                   '${h.speciesName} · ${h.iv.atk}/${h.iv.def}/${h.iv.sta}',
                 ),
@@ -731,10 +815,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return <Widget>[
       Row(
         children: <Widget>[
+          PokemonSprite(species, size: 48),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               '${species.nameFr} · n° ${species.dex}',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           IconButton(
