@@ -259,6 +259,23 @@ void main() {
       expect(retro.order.length, 4);
     });
 
+    test('une entrée par coupe, ses ligues par limite croissante', () {
+      expect(withCups.cups[2].name, 'premier');
+      expect(withCups.cups[0].name, 'laic2027gbl');
+      final groups = groupCups(withCups.cups);
+      expect(
+        <List<String>>[
+          for (final g in groups) <String>[for (final c in g) c.key],
+        ],
+        <List<String>>[
+          <String>['laic2027gbl-1500'],
+          <String>['retro-1500'],
+          <String>['premier-500', 'premier-10000'],
+        ],
+      );
+      expect(groupCups(const <MetaCup>[]), isEmpty);
+    });
+
     test('ancienne méta : pas de coupe', () {
       expect(data.cups, isEmpty);
     });

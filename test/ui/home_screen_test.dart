@@ -1565,7 +1565,7 @@ void main() {
             key: 'laic2027gbl-1500',
             title: 'Coupe LAIC 2027',
             current: true,
-            rules: <String>['1\u00a0500 PC au plus', 'Types exclus : Feu'],
+            rules: <String>['1 500 PC au plus', 'Types exclus : Feu'],
             entries: <Map<String, Object?>>[
               fakeMetaEntry(
                 name: 'Altaria',
@@ -1587,6 +1587,21 @@ void main() {
               ),
             ],
           ),
+          fakeCup(
+            key: 'premier-1500',
+            title: 'Coupe Premier',
+            entries: <Map<String, Object?>>[
+              fakeMetaEntry(name: 'Tortank', species: null),
+            ],
+          ),
+          fakeCup(
+            key: 'premier-10000',
+            title: 'Coupe Premier',
+            cp: 10000,
+            entries: <Map<String, Object?>>[
+              fakeMetaEntry(name: 'Altaria', species: null),
+            ],
+          ),
         ],
       ),
     );
@@ -1600,34 +1615,71 @@ void main() {
           of: find.byKey(const ValueKey<String>('cup-rules')),
           matching: find.text(text),
         );
-    const laic = ValueKey<String>('cup-laic2027gbl-1500');
-    const retro = ValueKey<String>('cup-retro-1500');
-    expect(find.byKey(laic), findsNothing);
+    Finder picker(String text) => find.descendant(
+          of: find.byKey(const ValueKey<String>('cup-picker')),
+          matching: find.text(text),
+        );
+    Future<void> pick(String name) async {
+      await tester.tap(find.byKey(const ValueKey<String>('cup-picker')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey<String>('cup-$name')).last);
+      await tester.pumpAndSettle();
+    }
 
+    expect(find.byKey(const ValueKey<String>('cup-picker')), findsNothing);
     await tester.tap(find.byKey(const ValueKey<String>('meta-cups')));
     await tester.pumpAndSettle();
-    expect(find.byKey(laic), findsOneWidget);
-    expect(find.byKey(retro), findsOneWidget);
-    // La coupe du moment d'abord, choisie d'office, avec ses règles.
+    // La coupe du moment d'office, dans un menu (pas de ligne qui défile).
+    expect(picker('Coupe LAIC 2027'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.byKey(laic)).dx,
-      lessThan(tester.getTopLeft(find.byKey(retro)).dx),
+      find.ancestor(
+        of: find.byKey(const ValueKey<String>('cup-picker')),
+        matching: find.byType(Scrollable),
+      ),
+      findsNothing,
     );
+    // Une seule ligue : pas de choix de ligue.
+    expect(find.byKey(const ValueKey<String>('cup-leagues')), findsNothing);
     expect(rules('En cours'), findsOneWidget);
-    // Règles repliées sous le titre : un appui les montre.
     expect(rules('Types exclus : Feu'), findsNothing);
     await tester.tap(find.byKey(const ValueKey<String>('cup-rules-toggle')));
     await tester.pumpAndSettle();
     expect(rules('Types exclus : Feu'), findsOneWidget);
     expect(tile(1, 'Altaria'), findsOneWidget);
 
-    await tester.tap(find.byKey(retro));
+    // Le menu : une entrée par coupe, celle du moment d'abord.
+    await tester.tap(find.byKey(const ValueKey<String>('cup-picker')));
     await tester.pumpAndSettle();
+    final laic = find.byKey(const ValueKey<String>('cup-laic2027gbl')).last;
+    final retro = find.byKey(const ValueKey<String>('cup-retro')).last;
+    final premier = find.byKey(const ValueKey<String>('cup-premier')).last;
+    expect(tester.getTopLeft(laic).dy, lessThan(tester.getTopLeft(retro).dy));
+    expect(tester.getTopLeft(retro).dy,
+        lessThan(tester.getTopLeft(premier).dy));
+    expect(
+      find.descendant(of: premier, matching: find.text('Super, Master')),
+      findsOneWidget,
+    );
+    await tester.tap(retro);
+    await tester.pumpAndSettle();
+    expect(picker('Coupe Rétro'), findsOneWidget);
     expect(rules('Types exclus : Feu'), findsNothing);
     expect(rules('En cours'), findsNothing);
     expect(tile(1, 'Flambusard'), findsOneWidget);
     expect(tile(2, 'Tortank'), findsOneWidget);
+
+    // Coupe à plusieurs ligues : choix de la ligue, Super d'abord.
+    await pick('premier');
+    expect(find.byKey(const ValueKey<String>('cup-leagues')), findsOneWidget);
+    expect(tile(1, 'Tortank'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('cup-league-10000')));
+    await tester.pumpAndSettle();
+    expect(tile(1, 'Altaria'), findsOneWidget);
+    expect(rules('Coupe Premier · Master'), findsOneWidget);
+
     // Fiche sur un écran étroit : le titre passe à la ligne, sans déborder.
+    await pick('retro');
+    expect(find.byKey(const ValueKey<String>('cup-leagues')), findsNothing);
     tester.view.physicalSize = const Size(360, 2200);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('meta-1')));
@@ -1645,7 +1697,7 @@ void main() {
     // Retour aux ligues.
     await tester.tap(find.byKey(const ValueKey<String>('meta-cups')));
     await tester.pumpAndSettle();
-    expect(find.byKey(retro), findsNothing);
+    expect(find.byKey(const ValueKey<String>('cup-picker')), findsNothing);
     expect(tile(1, 'Flambusard'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('cup-rules')), findsNothing);
     // Ligues, Méga et Coupes restent au-dessus de la liste, hors défilement.
