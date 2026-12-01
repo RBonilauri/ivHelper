@@ -194,6 +194,10 @@ class MetaCup {
   /// Tout le classement : noms affichés dans l'ordre.
   final List<String> order;
 
+  /// Nom PvPoke de la coupe, sans la limite de PC (`retro`) : même nom pour
+  /// les ligues d'une coupe jouée à plusieurs limites (Premier).
+  String get name => key;
+
   /// Ligue de même limite de PC (tag de collection), `null` en Mini.
   MetaLeague? get league => switch (cp) {
         500 => null,
@@ -217,6 +221,11 @@ class MetaCup {
   static final Expando<Map<String, int>> _indexes =
       Expando<Map<String, int>>('coupes');
 }
+
+/// Coupes regroupées par nom, dans l'ordre de [cups] (celle du moment en
+/// tête) ; dans un groupe, les ligues par limite de PC croissante.
+List<List<MetaCup>> groupCups(List<MetaCup> cups) =>
+    <List<MetaCup>>[for (final c in cups) <MetaCup>[c]];
 
 /// La méta d'une date donnée, par ligue.
 class MetaSnapshot {
