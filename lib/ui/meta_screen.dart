@@ -97,8 +97,39 @@ class _MetaScreenState extends State<MetaScreen> {
   /// Vrai pour afficher les coupes de la Ligue de combat au lieu des ligues.
   bool _cupMode = false;
 
-  /// Coupe choisie ; `null` : la première (celle du moment).
-  String? _cupKey;
+  /// Coupe choisie (nom PvPoke) ; `null` : la première (celle du moment).
+  String? _cupName;
+
+  /// Limite de PC choisie pour une coupe jouée dans plusieurs ligues.
+  int? _cupCp;
+
+  /// Ligues de la coupe choisie (vide sans coupe classée).
+  List<MetaCup> _variants(MetaSnapshot data) {
+    final groups = groupCups(data.cups);
+    if (groups.isEmpty) return const <MetaCup>[];
+    return groups.firstWhere(
+      (g) => g.first.name == _cupName,
+      orElse: () => groups.first,
+    );
+  }
+
+  /// Coupe affichée : la ligue choisie, sinon celle du moment, sinon Super,
+  /// sinon la première ; `null` sans coupe classée.
+  MetaCup? _cupOf(MetaSnapshot data) {
+    final variants = _variants(data);
+    if (variants.isEmpty) return null;
+    MetaCup? where(bool Function(MetaCup) test) {
+      for (final c in variants) {
+        if (test(c)) return c;
+      }
+      return null;
+    }
+
+    return where((c) => c.cp == _cupCp) ??
+        where((c) => c.current) ??
+        where((c) => c.cp == 1500) ??
+        variants.first;
+  }
 
   /// Défilement de la liste, remis en haut au changement de classement.
   final ScrollController _scroll = ScrollController();
@@ -107,15 +138,6 @@ class _MetaScreenState extends State<MetaScreen> {
   void dispose() {
     _scroll.dispose();
     super.dispose();
-  }
-
-  /// Coupe affichée, ou `null` sans coupe classée.
-  MetaCup? _cupOf(MetaSnapshot data) {
-    if (data.cups.isEmpty) return null;
-    return data.cups.firstWhere(
-      (c) => c.key == _cupKey,
-      orElse: () => data.cups.first,
-    );
   }
 
   @override
@@ -239,6 +261,7 @@ class _MetaScreenState extends State<MetaScreen> {
   /// Choix du classement, toujours visible au-dessus de la liste : les trois
   /// ligues avec Méga et Coupes, ou les coupes sur une ligne.
   Widget _selector(ThemeData theme, MetaSnapshot data, MetaCup? cup) {
+    final variants = _variants(data);
     final cupsChip = FilterChip(
       key: const ValueKey<String>('meta-cups'),
       avatar: const Icon(Icons.emoji_events_outlined, size: 18),
@@ -255,27 +278,45 @@ class _MetaScreenState extends State<MetaScreen> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
         child: _cupMode
-            ? SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: <Widget>[
-                    cupsChip,
-                    const SizedBox(width: 8),
-                    for (final c in data.cups)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 6),
-                        child: ChoiceChip(
-                          key: ValueKey<String>('cup-${c.key}'),
-                          avatar: c.current
-                              ? const Icon(Icons.local_fire_department, size: 18)
-                              : null,
-                          label: Text('${c.title} · ${c.leagueLabel}'),
-                          selected: c.key == cup?.key,
-                          onSelected: (_) => _show(() => _cupKey = c.key),
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      cupsChip,
+                      const SizedBox(width: 8),
+                      if (cup != null)
+                        Expanded(
+                          child: _CupPicker(
+                            groups: groupCups(data.cups),
+                            cup: cup,
+                            onPick: (name) => _show(() => _cupName = name),
+                          ),
                         ),
+                    ],
+                  ),
+                  if (cup != null && variants.length > 1)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: SegmentedButton<int>(
+                        key: const ValueKey<String>('cup-leagues'),
+                        showSelectedIcon: false,
+                        segments: <ButtonSegment<int>>[
+                          for (final c in variants)
+                            ButtonSegment<int>(
+                              value: c.cp,
+                              label: Text(
+                                c.leagueLabel,
+                                key: ValueKey<String>('cup-league-${c.cp}'),
+                              ),
+                            ),
+                        ],
+                        selected: <int>{cup.cp},
+                        onSelectionChanged: (s) =>
+                            _show(() => _cupCp = s.first),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -964,6 +1005,91 @@ class _CupRulesState extends State<CupRules> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Bouton compact qui montre la coupe choisie et ouvre la liste des coupes
+/// (une entrée par coupe, celle du moment en tête avec une flamme).
+class _CupPicker extends StatelessWidget {
+  const _CupPicker({
+    required this.groups,
+    required this.cup,
+    required this.onPick,
+  });
+
+  /// Coupes regroupées par nom ([groupCups]).
+  final List<List<MetaCup>> groups;
+
+  /// Coupe affichée.
+  final MetaCup cup;
+
+  /// Appelé avec le nom PvPoke de la coupe choisie.
+  final ValueChanged<String> onPick;
+
+  static Widget _icon(ThemeData theme, bool current) => Icon(
+        current ? Icons.local_fire_department : Icons.emoji_events_outlined,
+        size: 20,
+        color: current
+            ? theme.colorScheme.tertiary
+            : theme.colorScheme.onSurfaceVariant,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return PopupMenuButton<String>(
+      key: const ValueKey<String>('cup-picker'),
+      tooltip: 'Choisir la coupe',
+      initialValue: cup.name,
+      onSelected: onPick,
+      itemBuilder: (_) => <PopupMenuEntry<String>>[
+        for (final g in groups)
+          PopupMenuItem<String>(
+            value: g.first.name,
+            child: Row(
+              key: ValueKey<String>('cup-${g.first.name}'),
+              children: <Widget>[
+                _icon(theme, g.any((c) => c.current)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(g.first.title),
+                      Text(
+                        g.map((c) => c.leagueLabel).join(', '),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          border: Border.all(color: theme.colorScheme.outline),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: <Widget>[
+            _icon(theme, cup.current),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                cup.title,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            const Icon(Icons.arrow_drop_down),
+          ],
+        ),
       ),
     );
   }

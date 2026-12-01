@@ -196,7 +196,12 @@ class MetaCup {
 
   /// Nom PvPoke de la coupe, sans la limite de PC (`retro`) : même nom pour
   /// les ligues d'une coupe jouée à plusieurs limites (Premier).
-  String get name => key;
+  String get name {
+    final dash = key.lastIndexOf('-');
+    return dash > 0 && int.tryParse(key.substring(dash + 1)) != null
+        ? key.substring(0, dash)
+        : key;
+  }
 
   /// Ligue de même limite de PC (tag de collection), `null` en Mini.
   MetaLeague? get league => switch (cp) {
@@ -224,8 +229,15 @@ class MetaCup {
 
 /// Coupes regroupées par nom, dans l'ordre de [cups] (celle du moment en
 /// tête) ; dans un groupe, les ligues par limite de PC croissante.
-List<List<MetaCup>> groupCups(List<MetaCup> cups) =>
-    <List<MetaCup>>[for (final c in cups) <MetaCup>[c]];
+List<List<MetaCup>> groupCups(List<MetaCup> cups) {
+  final groups = <String, List<MetaCup>>{};
+  for (final c in cups) {
+    (groups[c.name] ??= <MetaCup>[]).add(c);
+  }
+  return <List<MetaCup>>[
+    for (final g in groups.values) g..sort((a, b) => a.cp.compareTo(b.cp)),
+  ];
+}
 
 /// La méta d'une date donnée, par ligue.
 class MetaSnapshot {
