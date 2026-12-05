@@ -94,7 +94,11 @@ class TeamProposal {
   final RoleAssignment roles;
 
   /// Membres dans l'ordre du combat : ouvreur, relais, finisseur.
-  List<TeamCandidate> get positions => members;
+  List<TeamCandidate> get positions => <TeamCandidate>[
+        members[roles.lead],
+        members[roles.switcher],
+        members[roles.closer],
+      ];
 
   /// Marge moyenne, de 0 à 1 : pour chaque adversaire (pondéré), la note du
   /// meilleur duel d'un membre (note PvPoke / 1000) ; sans duel possible, 1
@@ -162,13 +166,14 @@ const int _poolSize = 40;
 /// [candidates], contre les [top] premiers de [opponents].
 ///
 /// L'adversaire de rang i (à partir de 0) sur N pèse `2 − i/N`. Note d'une
-/// équipe : 0,45 × couverture pondérée (au moins un membre bat
+/// équipe : 0,4 × couverture pondérée (au moins un membre bat
 /// l'adversaire) + 0,15 × marge (meilleure note de duel d'un membre, de 0 à
-/// 1) + 0,3 × force (moyenne des notes PvPoke des membres, 0 hors méta) +
-/// 0,1 × solidité (part pondérée des adversaires battus par au moins deux
-/// membres) − 0,1 × faiblesses partagées (présence dans les attaques
-/// adverses des types qui touchent deux membres en super efficace) ;
-/// égalités : couverture, puis somme des rangs d'IV. Pour une même espèce (et même état obscur), seul
+/// 1) + 0,2 × force (moyenne des notes PvPoke des membres, 0 hors méta) +
+/// 0,15 × rôles (meilleure répartition en ouvreur, relais et finisseur,
+/// [assignRoles]) + 0,1 × solidité (part pondérée des adversaires battus
+/// par au moins deux membres) − 0,1 × faiblesses partagées (présence dans
+/// les attaques adverses des types qui touchent deux membres en super
+/// efficace) ; égalités : couverture, puis somme des rangs d'IV. Pour une même espèce (et même état obscur), seul
 /// le meilleur rang d'IV est gardé. Liste vide s'il y a moins de trois
 /// espèces. [opponentFighters] (même ordre que [opponents]) permet les duels
 /// estimés contre les adversaires connus.
@@ -310,6 +315,7 @@ List<TeamProposal> bestTeams(
         final depth = totalWeight == 0 ? 0.0 : weightOf(twice) / totalWeight;
         final strength =
             team.fold<double>(0, (a, c) => a + (c.metaScore ?? 0)) / 300;
+        final roles = assignRoles(<RoleScores?>[for (final c in team) c.roles]);
         scored.add(
           _Scored(
             team,
@@ -318,12 +324,14 @@ List<TeamProposal> bestTeams(
             _coverageWeight * coverage +
                 _marginWeight * margin +
                 _strengthWeight * strength +
+                _rolesWeight * roles.fit +
                 _depthWeight * depth -
                 _sharedWeight * penalty,
             twice.where((t) => t).length,
             team.fold<int>(0, (a, c) => a + c.ivRank),
             margin,
             shared,
+            roles,
           ),
         );
       }
@@ -345,6 +353,7 @@ List<TeamProposal> bestTeams(
         doubled: s.doubled,
         margin: s.margin,
         sharedWeaknesses: s.shared,
+        roles: s.roles,
         total: n,
         threats: <String>[
           for (var i = 0; i < n; i++)
@@ -369,6 +378,7 @@ class _Scored {
     this.ivRanks,
     this.margin,
     this.shared,
+    this.roles,
   );
 
   final List<TeamCandidate> team;
@@ -379,6 +389,7 @@ class _Scored {
   final int ivRanks;
   final double margin;
   final List<PokeType> shared;
+  final RoleAssignment roles;
 }
 
 /// Résultat de [c] contre l'adversaire [o] : le contre-t-il, et avec quelle
@@ -423,7 +434,7 @@ const double _fallbackLoss = 0.4;
 
 /// Poids de la couverture (au moins un membre bat l'adversaire) dans la note
 /// d'une équipe.
-const double _coverageWeight = 0.45;
+const double _coverageWeight = 0.4;
 
 /// Poids de la marge des duels ([TeamProposal.margin]) : gagner largement
 /// vaut mieux que gagner de justesse.
@@ -436,7 +447,11 @@ const double _sharedWeight = 0.1;
 /// Poids de la force des membres (moyenne de leurs notes PvPoke sur 100,
 /// 0 hors méta) : une équipe de Pokémon faibles qui couvre tout sur le
 /// papier ne passe pas devant une équipe forte.
-const double _strengthWeight = 0.3;
+const double _strengthWeight = 0.2;
+
+/// Poids de la répartition en rôles ([RoleAssignment.fit]) : un bon ouvreur,
+/// un bon relais et un bon finisseur, selon les notes PvPoke de ces rôles.
+const double _rolesWeight = 0.15;
 
 /// Poids de la solidité (adversaires battus par au moins deux membres).
 const double _depthWeight = 0.1;
@@ -576,6 +591,7 @@ TeamCandidate _candidate(
     beats: entry?.bestMatchups ?? const <String>[],
     losesTo: entry?.worstMatchups ?? const <String>[],
     fighter: fighter,
+    roles: entry?.roles,
   );
 }
 

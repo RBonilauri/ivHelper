@@ -37,3 +37,18 @@ String formatDamage(double value) {
   if (rounded == rounded.roundToDouble()) return rounded.toInt().toString();
   return rounded.toStringAsFixed(1).replaceAll('.', ',');
 }
+
+/// Note sur 100 : sans décimale si elle est entière, sinon une décimale
+/// arrondie avec une virgule (« 91 », « 94,6 »).
+String formatScore(double value) => formatDamage(value);
+
+/// Rapport (dégâts par énergie, par tour…) : deux décimales au plus, sans
+/// zéros inutiles, avec une virgule (« 1,63 », « 4,5 », « 2 »).
+String formatRatio(double value) {
+  var text = value.toStringAsFixed(2);
+  if (text.contains('.')) {
+    text = text.replaceFirst(RegExp(r'0+$'), '');
+    if (text.endsWith('.')) text = text.substring(0, text.length - 1);
+  }
+  return text.replaceAll('.', ',');
+}

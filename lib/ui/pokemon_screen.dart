@@ -17,6 +17,7 @@ import 'info_button.dart';
 import 'move_label.dart';
 import 'move_line.dart';
 import 'pokemon_sprite.dart';
+import 'role_chips.dart';
 import 'type_badge.dart';
 import 'type_chart_screen.dart';
 
@@ -194,6 +195,22 @@ class _PokemonScreenState extends State<PokemonScreen> {
                     info: cupsExplanation,
                     child: _Cups(species: _species, cups: data.cups),
                   ),
+                _Rubric(
+                  key: const ValueKey<String>('pokemon-roles'),
+                  icon: Icons.groups_outlined,
+                  title: 'Rôles en ${board.label}',
+                  info: rolesExplanation,
+                  child: switch (
+                      data?.entryFor(_species.nameFr, board)?.roles) {
+                    final r? => RoleBars(roles: r),
+                    null => Text(
+                        'Pas classé en ${board.label} : pas de rôles. Change de '
+                        'ligue avec les puces des attaques.',
+                        key: const ValueKey<String>('roles-none'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                  },
+                ),
                 _Rubric(
                   key: const ValueKey<String>('pokemon-moves'),
                   icon: Icons.flash_on_outlined,
@@ -1134,6 +1151,15 @@ class _BoardChips extends StatelessWidget {
       );
 }
 
+/// Explication de la rubrique des rôles, dans un « i ».
+const String rolesExplanation =
+    'Notes PvPoke de 0 à 100 pour six rôles en combat : Ouvreur (premier '
+    'envoyé), Relais (remplace un ouvreur en difficulté), Finisseur (fin de '
+    'combat sans bouclier), Chargeur (profite d\'une avance d\'énergie), '
+    'Attaquant (gagne avec moins de boucliers) et Régularité (dépend peu des '
+    'feintes). Les deux meilleurs sont en gras. Ligue : celle des puces des '
+    'attaques.';
+
 /// Explication de la rubrique des coupes, dans un « i ».
 const String cupsExplanation =
     'Rang dans tout le classement PvPoke de chaque coupe de la Ligue de '
@@ -1288,20 +1314,20 @@ class _MovesState extends State<_Moves> {
       );
       if (!m.isFast || counted == null) return moveLine;
       final selected = m.id == counted.id;
-      return Material(
-        key: ValueKey<String>('fast-pick-$id'),
-        color: selected
-            ? theme.colorScheme.secondaryContainer.withValues(alpha: 0.6)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => setState(() => _fastId = id),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: moveLine,
+      // L'éclair choisit l'immédiate des compteurs ; la ligne ouvre le détail.
+      return Row(
+        children: <Widget>[
+          IconButton(
+            key: ValueKey<String>('fast-pick-$id'),
+            tooltip: 'Compteurs avec cette attaque',
+            visualDensity: VisualDensity.compact,
+            isSelected: selected,
+            icon: const Icon(Icons.bolt_outlined),
+            selectedIcon: Icon(Icons.bolt, color: theme.colorScheme.primary),
+            onPressed: () => setState(() => _fastId = id),
           ),
-        ),
+          Expanded(child: moveLine),
+        ],
       );
     }
 
@@ -1334,8 +1360,8 @@ class _MovesState extends State<_Moves> {
               const SizedBox(width: 2),
               Expanded(
                 child: Text(
-                  'Compteurs avec ${counted.nameFr} : touche une immédiate pour '
-                  'changer.',
+                  'Compteurs avec ${counted.nameFr} : touche l\'éclair d\'une '
+                  'immédiate pour changer, la ligne pour le détail.',
                   key: const ValueKey<String>('energy-fast'),
                   style: theme.textTheme.bodySmall,
                 ),
