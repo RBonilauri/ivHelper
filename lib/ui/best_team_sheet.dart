@@ -193,9 +193,11 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
             ? const <TeamProposal>[]
             : _proposals(data, _board, candidates, imposed);
         final imposedKeys = <String>{for (final c in imposed) c.key};
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        // Toute la feuille défile d'un bloc : les puces du haut ne prennent
+        // jamais la place des équipes.
+        return ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 16),
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -246,6 +248,7 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
                         tooltip: 'Adversaires pris en compte : les $t premiers '
                             'de la méta',
                         selected: t == _top,
+                        showCheckmark: false,
                         onSelected: (_) => setState(() => _top = t),
                       ),
                     for (final c in imposed)
@@ -283,18 +286,15 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
                 'ligue ${_board.league.label} dans ta collection.',
               )
             else
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  itemCount: proposals.length,
-                  itemBuilder: (context, i) => _ProposalCard(
+              for (var i = 0; i < proposals.length; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _ProposalCard(
                     index: i,
                     proposal: proposals[i],
                     imposed: imposedKeys,
                   ),
                 ),
-              ),
           ],
         );
       },
