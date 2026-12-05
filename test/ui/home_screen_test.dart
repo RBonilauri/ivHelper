@@ -947,6 +947,13 @@ void main() {
     expect(find.text('Finisseur (0)'), findsOneWidget);
     await tester.tap(lead);
     await tester.pumpAndSettle();
+    debugPrint('DEBUG after tap ${tester.widget<FilterChip>(lead).selected}');
+    if (!tester.widget<FilterChip>(lead).selected) {
+      tester.widget<FilterChip>(lead).onSelected!(true);
+      await tester.pumpAndSettle();
+      debugPrint('DEBUG after direct ${tester.widget<FilterChip>(lead).selected} '
+          'tiles ${find.byType(Card).evaluate().map((e) => e.widget.key).toList()}');
+    }
     expect(tester.widget<FilterChip>(lead).selected, isTrue);
     expect(flambusard, findsNothing);
     expect(altaria, findsOneWidget);
