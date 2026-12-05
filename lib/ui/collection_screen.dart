@@ -87,6 +87,7 @@ class CollectionScreen extends StatelessWidget {
                       collection: collection,
                       shown: rows.length,
                       rolesOf: metaLink?.rolesOf,
+                      metaRankOf: metaRankOf,
                     ),
                   ),
                 ),
@@ -233,11 +234,13 @@ class _Controls extends StatelessWidget {
     required this.collection,
     required this.shown,
     this.rolesOf,
+    this.metaRankOf,
   });
 
   final CollectionController collection;
   final int shown;
   final RolesOf? rolesOf;
+  final MetaRankOf? metaRankOf;
 
   @override
   Widget build(BuildContext context) {
@@ -320,7 +323,11 @@ class _Controls extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           alignment: Alignment.topCenter,
           child: open
-              ? _FilterPanel(collection: collection, rolesOf: rolesOf)
+              ? _FilterPanel(
+                  collection: collection,
+                  rolesOf: rolesOf,
+                  metaRankOf: metaRankOf,
+                )
               : const SizedBox(width: double.infinity),
         ),
         const SizedBox(height: 6),
@@ -355,7 +362,15 @@ class _Controls extends StatelessWidget {
 /// Panneau des filtres, dans une carte : favoris, ligue, rangs, types,
 /// attaques, puis « Effacer les filtres ».
 class _FilterPanel extends StatelessWidget {
-  const _FilterPanel({required this.collection, this.rolesOf});
+  const _FilterPanel({
+    required this.collection,
+    this.rolesOf,
+    this.metaRankOf,
+  });
+
+  /// Rang méta d'une entrée (filtre de rang de ligue, pour les nombres de
+  /// rôles).
+  final MetaRankOf? metaRankOf;
 
   final CollectionController collection;
 
@@ -407,8 +422,9 @@ class _FilterPanel extends StatelessWidget {
             _ChoiceLine<League?>(
               title: 'Ligue',
               options: <(League?, String, String?)>[
-                (null, 'Toutes', null),
-                for (final l in League.values) (l, l.label, null),
+                (null, 'Toutes', 'league-filter-all'),
+                for (final l in League.values)
+                  (l, l.label, 'league-filter-${l.key}'),
               ],
               selected: filter.league,
               onSelected: (l) => set(
@@ -443,8 +459,15 @@ class _FilterPanel extends StatelessWidget {
                 keyPrefix: 'role-filter',
                 infoKey: 'info-role-filter',
                 boardLabel: 'la ligue du tag',
+                // Nombres selon les autres filtres (ligue, rangs, types…),
+                // zéros compris.
                 counts: roleCounts(<RoleScores?>[
-                  for (final r in collection.visibleRowsUnfiltered)
+                  for (final r in filterAndSort(
+                    collection.visibleRowsUnfiltered,
+                    filter.copyWith(roles: const <PokemonRole>{}),
+                    CollectionSort.name,
+                    metaRankOf: metaRankOf,
+                  ))
                     roles(r.entry),
                 ]),
                 selected: filter.roles,

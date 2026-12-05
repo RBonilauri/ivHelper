@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/league.dart';
 import '../core/meta.dart';
 import '../core/moves.dart';
 import '../core/poke_type.dart';
@@ -97,6 +98,16 @@ class _MetaScreenState extends State<MetaScreen> {
   bool _ownedOnly = false;
   Set<PokemonRole> _roles = const <PokemonRole>{};
 
+  /// Vrai si le panneau des filtres (hors recherche) est ouvert.
+  bool _filtersOpen = false;
+
+  /// Nombre de filtres actifs du panneau.
+  int get _activeFilters =>
+      (_ownedOnly ? 1 : 0) +
+      (_types.isEmpty ? 0 : 1) +
+      (_moveTypes.isEmpty ? 0 : 1) +
+      (_roles.isEmpty ? 0 : 1);
+
   /// Vrai pour afficher les coupes de la Ligue de combat au lieu des ligues.
   bool _cupMode = false;
 
@@ -106,33 +117,57 @@ class _MetaScreenState extends State<MetaScreen> {
   /// Limite de PC choisie pour une coupe jouée dans plusieurs ligues.
   int? _cupCp;
 
-  /// Ligues de la coupe choisie (vide sans coupe classée).
-  List<MetaCup> _variants(MetaSnapshot data) {
-    final groups = groupCups(data.cups);
-    if (groups.isEmpty) return const <MetaCup>[];
-    return groups.firstWhere(
-      (g) => g.first.name == _cupName,
-      orElse: () => groups.first,
-    );
-  }
+  /// Limites de PC qui ont au moins une coupe, croissantes.
+  List<int> _cupCps(MetaSnapshot data) =>
+      <int>{for (final c in data.cups) c.cp}.toList()..sort();
 
-  /// Coupe affichée : la ligue choisie, sinon celle du moment, sinon Super,
+  /// Ligue des coupes affichée : celle choisie, sinon celle des ligues
+  /// (Super, Hyper, Master), sinon celle de la coupe du moment, sinon Super,
   /// sinon la première ; `null` sans coupe classée.
-  MetaCup? _cupOf(MetaSnapshot data) {
-    final variants = _variants(data);
-    if (variants.isEmpty) return null;
-    MetaCup? where(bool Function(MetaCup) test) {
-      for (final c in variants) {
-        if (test(c)) return c;
-      }
-      return null;
+  int? _cupLeague(MetaSnapshot data) {
+    final cps = _cupCps(data);
+    if (cps.isEmpty) return null;
+    for (final cp in <int?>[_cupCp, _league.league.cpCap]) {
+      if (cp != null && cps.contains(cp)) return cp;
     }
-
-    return where((c) => c.cp == _cupCp) ??
-        where((c) => c.current) ??
-        where((c) => c.cp == 1500) ??
-        variants.first;
+    for (final c in data.cups) {
+      if (c.current) return c.cp;
+    }
+    return cps.contains(1500) ? 1500 : cps.first;
   }
+
+  /// Coupes de la ligue affichée, dans l'ordre PvPoke (celles du moment en
+  /// tête).
+  List<MetaCup> _cupsOf(MetaSnapshot data) {
+    final cp = _cupLeague(data);
+    return <MetaCup>[
+      for (final c in data.cups)
+        if (c.cp == cp) c,
+    ];
+  }
+
+  /// Coupe affichée : celle choisie si elle se joue dans cette ligue, sinon
+  /// celle du moment, sinon la première ; `null` sans coupe classée.
+  MetaCup? _cupOf(MetaSnapshot data) {
+    final cups = _cupsOf(data);
+    if (cups.isEmpty) return null;
+    for (final c in cups) {
+      if (c.name == _cupName) return c;
+    }
+    for (final c in cups) {
+      if (c.current) return c;
+    }
+    return cups.first;
+  }
+
+  /// Choisit la ligue [cp] des coupes ; Super, Hyper et Master suivent aussi
+  /// le choix de ligue hors coupes.
+  void _pickCupLeague(int cp) => _show(() {
+        _cupCp = cp;
+        for (final l in MetaLeague.bases) {
+          if (l.league.cpCap == cp) _league = l;
+        }
+      });
 
   /// Défilement de la liste, remis en haut au changement de classement.
   final ScrollController _scroll = ScrollController();
@@ -156,6 +191,19 @@ class _MetaScreenState extends State<MetaScreen> {
       appBar: AppBar(
         title: const Text('Méta'),
         actions: <Widget>[
+          // Date et état de la méta : dans la barre, pas dans la liste.
+          ListenableBuilder(
+            listenable: widget.meta,
+            builder: (context, _) => switch (widget.meta.data) {
+              final data? => InfoButton(
+                  'Classement PvPoke · mis à jour le ${data.updatedFr}'
+                  '${widget.meta.message != null && !widget.meta.messageIsError ? '\n${widget.meta.message}' : ''}',
+                  key: const ValueKey<String>('info-meta-date'),
+                  size: 22,
+                ),
+              null => const SizedBox.shrink(),
+            },
+          ),
           ListenableBuilder(
             listenable: widget.meta,
             builder: (context, _) => widget.meta.refreshing
@@ -201,14 +249,15 @@ class _MetaScreenState extends State<MetaScreen> {
             final owner = _cupMode ? cup?.league : _board;
             int? ownedRank(MetaEntry e) =>
                 owner == null ? null : widget.actions.ownedRank(e, owner);
-            final entries = filterMeta(
+            // Tous les filtres sauf les rôles : base des nombres de rôles.
+            final beforeRoles = filterMeta(
               league,
               query: _filter,
               types: _types,
               moveTypes: _moveTypes,
-              roles: _roles,
               keep: _ownedOnly ? (e) => ownedRank(e) != null : null,
             );
+            final entries = filterMeta(beforeRoles, roles: _roles);
             return Column(
               children: <Widget>[
                 _selector(theme, data, cup),
@@ -221,10 +270,10 @@ class _MetaScreenState extends State<MetaScreen> {
                 if (i == 0) {
                   return _header(
                     theme,
-                    data,
                     league,
                     cup: cup,
                     empty: entries.isEmpty,
+                    beforeRoles: beforeRoles,
                   );
                 }
                 final e = entries[i - 1];
@@ -265,7 +314,6 @@ class _MetaScreenState extends State<MetaScreen> {
   /// Choix du classement, toujours visible au-dessus de la liste : les trois
   /// ligues avec Méga et Coupes, ou les coupes sur une ligne.
   Widget _selector(ThemeData theme, MetaSnapshot data, MetaCup? cup) {
-    final variants = _variants(data);
     final cupsChip = FilterChip(
       key: const ValueKey<String>('meta-cups'),
       avatar: const Icon(Icons.emoji_events_outlined, size: 18),
@@ -285,6 +333,33 @@ class _MetaScreenState extends State<MetaScreen> {
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
+                  // D'abord la ligue, puis les coupes de cette ligue
+                  // seulement (demandé par Pickles).
+                  if (cup != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: SegmentedButton<int>(
+                        key: const ValueKey<String>('cup-leagues'),
+                        showSelectedIcon: false,
+                        segments: <ButtonSegment<int>>[
+                          for (final cp in _cupCps(data))
+                            ButtonSegment<int>(
+                              value: cp,
+                              label: Text(
+                                League.values
+                                    .firstWhere(
+                                      (l) => l.cpCap == cp,
+                                      orElse: () => League.master,
+                                    )
+                                    .label,
+                                key: ValueKey<String>('cup-league-$cp'),
+                              ),
+                            ),
+                        ],
+                        selected: <int>{cup.cp},
+                        onSelectionChanged: (s) => _pickCupLeague(s.first),
+                      ),
+                    ),
                   Row(
                     children: <Widget>[
                       cupsChip,
@@ -292,34 +367,13 @@ class _MetaScreenState extends State<MetaScreen> {
                       if (cup != null)
                         Expanded(
                           child: _CupPicker(
-                            groups: groupCups(data.cups),
+                            cups: _cupsOf(data),
                             cup: cup,
                             onPick: (name) => _show(() => _cupName = name),
                           ),
                         ),
                     ],
                   ),
-                  if (cup != null && variants.length > 1)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: SegmentedButton<int>(
-                        key: const ValueKey<String>('cup-leagues'),
-                        showSelectedIcon: false,
-                        segments: <ButtonSegment<int>>[
-                          for (final c in variants)
-                            ButtonSegment<int>(
-                              value: c.cp,
-                              label: Text(
-                                c.leagueLabel,
-                                key: ValueKey<String>('cup-league-${c.cp}'),
-                              ),
-                            ),
-                        ],
-                        selected: <int>{cup.cp},
-                        onSelectionChanged: (s) =>
-                            _show(() => _cupCp = s.first),
-                      ),
-                    ),
                 ],
               )
             : Column(
@@ -341,7 +395,10 @@ class _MetaScreenState extends State<MetaScreen> {
                         ),
                     ],
                     selected: <MetaLeague>{_league},
-                    onSelectionChanged: (s) => _show(() => _league = s.first),
+                    onSelectionChanged: (s) => _show(() {
+                      _league = s.first;
+                      _cupCp = null;
+                    }),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -370,10 +427,10 @@ class _MetaScreenState extends State<MetaScreen> {
 
   Widget _header(
     ThemeData theme,
-    MetaSnapshot data,
     List<MetaEntry> league, {
     required MetaCup? cup,
     required bool empty,
+    required List<MetaEntry> beforeRoles,
   }) {
     final typeCounts = <PokeType, int>{};
     final moveCounts = <PokeType, int>{};
@@ -400,72 +457,115 @@ class _MetaScreenState extends State<MetaScreen> {
             CupRules(cup: cup),
           ],
         ],
-        const SizedBox(height: 4),
+        if (widget.meta.message != null && widget.meta.messageIsError)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              widget.meta.message!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
+        // Recherche toujours visible ; les autres filtres dans un panneau
+        // replié par défaut (demandé par Pickles).
         Row(
           children: <Widget>[
-            if (widget.meta.message != null && widget.meta.messageIsError)
-              Expanded(
-                child: Text(
-                  widget.meta.message!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-              )
-            else
-              const Spacer(),
-            InfoButton(
-              'Classement PvPoke · mis à jour le ${data.updatedFr}'
-              '${widget.meta.message != null && !widget.meta.messageIsError ? '\n${widget.meta.message}' : ''}',
-              key: const ValueKey<String>('info-meta-date'),
+            Expanded(
+              child: SearchField(
+                label: 'Filtrer par nom',
+                dense: true,
+                onChanged: (v) => setState(() => _filter = v),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Badge(
+              isLabelVisible: _activeFilters > 0,
+              label: Text('$_activeFilters'),
+              child: FilledButton.tonalIcon(
+                key: const ValueKey<String>('meta-filters-toggle'),
+                onPressed: () => setState(() => _filtersOpen = !_filtersOpen),
+                icon: Icon(_filtersOpen ? Icons.expand_less : Icons.tune),
+                label: const Text('Filtres'),
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        SearchField(
-          label: 'Filtrer par nom',
-          dense: true,
-          onChanged: (v) => setState(() => _filter = v),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          alignment: Alignment.topCenter,
+          child: !_filtersOpen
+              ? const SizedBox(width: double.infinity)
+              : Card(
+                  margin: const EdgeInsets.only(top: 8),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        FilterChip(
+                          key: const ValueKey<String>('meta-owned'),
+                          avatar:
+                              const Icon(Icons.check_circle_outline, size: 18),
+                          label: Text(
+                            'Possédés en ${_cupMode ? cup?.leagueLabel ?? 'Super' : _board.label}',
+                          ),
+                          selected: _ownedOnly,
+                          onSelected: (on) => setState(() => _ownedOnly = on),
+                        ),
+                        const SizedBox(height: 8),
+                        TypeFilterRow(
+                          title: 'Types du Pokémon',
+                          hint: 'Types du Pokémon (touche pour filtrer)',
+                          keyPrefix: 'meta-type',
+                          counts: typeCounts,
+                          selected: _types,
+                          onChanged: (s) => setState(() => _types = s),
+                        ),
+                        const SizedBox(height: 4),
+                        TypeFilterRow(
+                          title: "Types d'attaque",
+                          hint: "Types d'attaque (jeu recommandé)",
+                          keyPrefix: 'meta-move',
+                          counts: moveCounts,
+                          selected: _moveTypes,
+                          onChanged: (s) => setState(() => _moveTypes = s),
+                        ),
+                        if (league.any((e) => e.roles != null)) ...<Widget>[
+                          const SizedBox(height: 4),
+                          RoleFilterRow(
+                            keyPrefix: 'meta-role',
+                            infoKey: 'info-meta-role-filter',
+                            boardLabel: cup == null ? _board.label : cup.title,
+                            // Nombres selon les autres filtres, zéros compris.
+                            counts: roleCounts(<RoleScores?>[
+                              for (final e in beforeRoles) e.roles,
+                            ]),
+                            selected: _roles,
+                            onChanged: (s) => setState(() => _roles = s),
+                          ),
+                        ],
+                        if (_activeFilters > 0)
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: TextButton.icon(
+                              key: const ValueKey<String>('meta-filters-clear'),
+                              onPressed: () => setState(() {
+                                _ownedOnly = false;
+                                _types = const <PokeType>{};
+                                _moveTypes = const <PokeType>{};
+                                _roles = const <PokemonRole>{};
+                              }),
+                              icon: const Icon(Icons.filter_alt_off, size: 18),
+                              label: const Text('Effacer les filtres'),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
         ),
-        const SizedBox(height: 8),
-        FilterChip(
-          key: const ValueKey<String>('meta-owned'),
-          avatar: const Icon(Icons.check_circle_outline, size: 18),
-          label: Text(
-            'Possédés en ${_cupMode ? cup?.leagueLabel ?? 'Super' : _board.label}',
-          ),
-          selected: _ownedOnly,
-          onSelected: (on) => setState(() => _ownedOnly = on),
-        ),
-        const SizedBox(height: 8),
-        TypeFilterRow(
-          title: 'Types du Pokémon',
-          hint: 'Types du Pokémon (touche pour filtrer)',
-          keyPrefix: 'meta-type',
-          counts: typeCounts,
-          selected: _types,
-          onChanged: (s) => setState(() => _types = s),
-        ),
-        const SizedBox(height: 4),
-        TypeFilterRow(
-          title: "Types d'attaque",
-          hint: "Types d'attaque (jeu recommandé)",
-          keyPrefix: 'meta-move',
-          counts: moveCounts,
-          selected: _moveTypes,
-          onChanged: (s) => setState(() => _moveTypes = s),
-        ),
-        if (league.any((e) => e.roles != null)) ...<Widget>[
-          const SizedBox(height: 4),
-          RoleFilterRow(
-            keyPrefix: 'meta-role',
-            infoKey: 'info-meta-role-filter',
-            boardLabel: cup == null ? _board.label : cup.title,
-            counts: roleCounts(<RoleScores?>[for (final e in league) e.roles]),
-            selected: _roles,
-            onChanged: (s) => setState(() => _roles = s),
-          ),
-        ],
         if (empty)
           Padding(
             padding: const EdgeInsets.all(24),
@@ -1028,13 +1128,13 @@ class _CupRulesState extends State<CupRules> {
 /// (une entrée par coupe, celle du moment en tête avec une flamme).
 class _CupPicker extends StatelessWidget {
   const _CupPicker({
-    required this.groups,
+    required this.cups,
     required this.cup,
     required this.onPick,
   });
 
-  /// Coupes regroupées par nom ([groupCups]).
-  final List<List<MetaCup>> groups;
+  /// Coupes de la ligue affichée.
+  final List<MetaCup> cups;
 
   /// Coupe affichée.
   final MetaCup cup;
@@ -1059,27 +1159,15 @@ class _CupPicker extends StatelessWidget {
       initialValue: cup.name,
       onSelected: onPick,
       itemBuilder: (_) => <PopupMenuEntry<String>>[
-        for (final g in groups)
+        for (final c in cups)
           PopupMenuItem<String>(
-            value: g.first.name,
+            value: c.name,
             child: Row(
-              key: ValueKey<String>('cup-${g.first.name}'),
+              key: ValueKey<String>('cup-${c.name}'),
               children: <Widget>[
-                _icon(theme, g.any((c) => c.current)),
+                _icon(theme, c.current),
                 const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(g.first.title),
-                      Text(
-                        g.map((c) => c.leagueLabel).join(', '),
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
+                Expanded(child: Text(c.title)),
               ],
             ),
           ),

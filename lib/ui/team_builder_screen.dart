@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/best_team.dart';
 import '../core/collection.dart';
 import '../core/duel.dart';
+import '../core/league.dart';
 import '../core/meta.dart';
 import '../core/roles.dart';
 import '../core/moves.dart';
@@ -379,11 +380,7 @@ class _SlotCard extends StatelessWidget {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (context) => _ImportSheet(
-        rows: filterAndSort(
-          collection.visibleRowsUnfiltered,
-          const CollectionFilter(),
-          CollectionSort.name,
-        ),
+        rows: collection.visibleRowsUnfiltered,
         taken: taken,
         current: team.slots[index].collectionId,
       ),
@@ -787,7 +784,9 @@ class _ChipLineState extends State<_ChipLine> {
   }
 }
 
-class _ImportSheet extends StatelessWidget {
+/// Feuille « Importer de ma collection » : recherche dans le nom et choix de
+/// la ligue (Toutes, Super, Hyper, Master), par ordre alphabétique.
+class _ImportSheet extends StatefulWidget {
   const _ImportSheet({
     required this.rows,
     required this.taken,
@@ -799,8 +798,27 @@ class _ImportSheet extends StatelessWidget {
   final String? current;
 
   @override
+  State<_ImportSheet> createState() => _ImportSheetState();
+}
+
+class _ImportSheetState extends State<_ImportSheet> {
+  String _query = '';
+  League? _league;
+
+  static const List<League> _leagues = <League>[
+    League.great,
+    League.ultra,
+    League.master,
+  ];
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final rows = filterAndSort(
+      widget.rows,
+      CollectionFilter(query: _query, league: _league),
+      CollectionSort.name,
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -812,7 +830,7 @@ class _ImportSheet extends StatelessWidget {
             style: theme.textTheme.titleMedium,
           ),
         ),
-        if (rows.isEmpty)
+        if (widget.rows.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             child: Text(
@@ -821,52 +839,90 @@ class _ImportSheet extends StatelessWidget {
               style: theme.textTheme.bodyMedium,
             ),
           )
-        else
-          Flexible(
-            child: ListView.builder(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              itemCount: rows.length,
-              itemBuilder: (context, i) {
-                final row = rows[i];
-                final e = row.entry;
-                final inTeam = taken.contains(e.id);
-                final here = e.id == current;
-                return Opacity(
-                  opacity: inTeam ? 0.45 : 1,
-                  child: Card(
-                    key: ValueKey<String>('import-${e.id}'),
-                    margin: const EdgeInsets.only(bottom: 8),
-                    color: tileColor(context, row),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: tileBorder(context, row),
-                    ),
-                    child: ListTile(
-                      enabled: !inTeam,
-                      onTap: inTeam ? null : () => Navigator.of(context).pop(e),
-                      leading: TypeBadge(
-                        row.species.types.isEmpty
-                            ? PokeType.normal
-                            : row.species.types.first,
-                        size: 32,
-                      ),
-                      title: Text(row.species.nameFr),
-                      subtitle: Text(
-                        inTeam
-                            ? 'Déjà dans l\'équipe'
-                            : '${e.league.label} · rang ${formatGrouped(e.rank)}'
-                                ' · ${e.iv.atk}/${e.iv.def}/${e.iv.sta}'
-                                '${here ? ' · ici' : ''}',
-                      ),
-                      trailing: EntryAttributes(e),
-                    ),
-                  ),
-                );
-              },
+        else ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: SearchField(
+              key: const ValueKey<String>('import-search'),
+              label: 'Rechercher un Pokémon',
+              dense: true,
+              onChanged: (v) => setState(() => _query = v),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: <Widget>[
+                for (final l in <League?>[null, ..._leagues])
+                  ChoiceChip(
+                    key: ValueKey<String>('import-league-${l?.key ?? 'all'}'),
+                    label: Text(l?.label ?? 'Toutes'),
+                    showCheckmark: false,
+                    selected: _league == l,
+                    onSelected: (_) => setState(() => _league = l),
+                  ),
+              ],
+            ),
+          ),
+          if (rows.isEmpty)
+            Padding(
+              key: const ValueKey<String>('import-empty'),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: Text(
+                'Aucun Pokémon ne correspond.',
+                style: theme.textTheme.bodyMedium,
+              ),
+            )
+          else
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                itemCount: rows.length,
+                itemBuilder: (context, i) => _importTile(context, rows[i]),
+              ),
+            ),
+        ],
       ],
+    );
+  }
+
+  Widget _importTile(BuildContext context, CollectionRow row) {
+    final e = row.entry;
+    final inTeam = widget.taken.contains(e.id);
+    final here = e.id == widget.current;
+    return Opacity(
+      opacity: inTeam ? 0.45 : 1,
+      child: Card(
+        key: ValueKey<String>('import-${e.id}'),
+        margin: const EdgeInsets.only(bottom: 8),
+        color: tileColor(context, row),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: tileBorder(context, row),
+        ),
+        child: ListTile(
+          enabled: !inTeam,
+          onTap: inTeam ? null : () => Navigator.of(context).pop(e),
+          leading: TypeBadge(
+            row.species.types.isEmpty
+                ? PokeType.normal
+                : row.species.types.first,
+            size: 32,
+          ),
+          title: Text(row.species.nameFr),
+          subtitle: Text(
+            inTeam
+                ? 'Déjà dans l\'équipe'
+                : '${e.league.label} · rang ${formatGrouped(e.rank)}'
+                    ' · ${e.iv.atk}/${e.iv.def}/${e.iv.sta}'
+                    '${here ? ' · ici' : ''}',
+          ),
+          trailing: EntryAttributes(e),
+        ),
+      ),
     );
   }
 }
