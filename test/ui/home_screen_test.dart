@@ -80,6 +80,30 @@ Future<void> _pumpApp(
   );
 }
 
+/// Ouvre le détail de la chargée [moveId], vérifie ses compteurs avec
+/// l'immédiate [fastId] et la légende, puis referme.
+Future<void> _countsIn(
+  WidgetTester tester,
+  String moveId,
+  String fastId,
+  String counts,
+) async {
+  final line = find.byKey(ValueKey<String>('charge-bars-$moveId'));
+  await tester.ensureVisible(line);
+  await tester.tap(line);
+  await tester.pumpAndSettle();
+  expect(
+    tester
+        .widget<Text>(find.byKey(ValueKey<String>('move-counts-$fastId')))
+        .data,
+    counts,
+  );
+  expect(find.byKey(const ValueKey<String>('info-energy-count')),
+      findsOneWidget);
+  await tester.tapAt(const Offset(10, 10));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('l\'écran d\'accueil invite à saisir un Pokémon', (tester) async {
     await _pumpApp(tester);
@@ -818,17 +842,12 @@ void main() {
       '156',
     );
     expect(find.textContaining('puissance'), findsNothing);
-    // Compteurs d'énergie avec l'immédiate enregistrée.
+    // Compteurs d'énergie avec l'immédiate enregistrée, dans le détail.
     expect(
-      tester
-          .widget<Text>(
-            find.byKey(const ValueKey<String>('energy-count-BRAVE_BIRD')),
-          )
-          .data,
-      '3 · 3 · 3',
+      find.byKey(const ValueKey<String>('energy-count-BRAVE_BIRD')),
+      findsNothing,
     );
-    expect(find.byKey(const ValueKey<String>('info-energy-count')),
-        findsOneWidget);
+    await _countsIn(tester, 'BRAVE_BIRD', 'INCINERATE', '3 · 3 · 3');
     // Barres d'énergie de la couleur du type et effet sur les stats.
     expect(
       find.descendant(
@@ -961,6 +980,12 @@ void main() {
     expect(chip, findsOneWidget);
     await tester.ensureVisible(chip);
     await tester.tap(chip);
+    await tester.pumpAndSettle();
+    // Fenêtre d'explication du rôle, puis les six rôles au choix.
+    expect(find.byKey(const ValueKey<String>('role-info')), findsOneWidget);
+    expect(find.text(PokemonRole.charger.explanation), findsOneWidget);
+    expect(find.text('Note PvPoke en Super : 94,6'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('role-info-all')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('role-detail')), findsOneWidget);
     expect(find.text('Rôles en Super'), findsOneWidget);
@@ -1797,17 +1822,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('meta-1')));
     await tester.pumpAndSettle();
     expect(find.text('Super méga · rang 1'), findsOneWidget);
-    // Fiche méta : compteurs d'énergie avec l'immédiate de la méta.
-    expect(
-      tester
-          .widget<Text>(
-            find.byKey(const ValueKey<String>('energy-count-BRAVE_BIRD')),
-          )
-          .data,
-      '3 · 3 · 3',
-    );
-    expect(find.byKey(const ValueKey<String>('info-energy-count')),
-        findsOneWidget);
+    // Fiche méta : compteurs d'énergie avec l'immédiate de la méta, dans le
+    // détail de la chargée.
+    await _countsIn(tester, 'BRAVE_BIRD', 'INCINERATE', '3 · 3 · 3');
     // Fiche méta : dégâts de base avec les types de l'entrée (Feu/Vol).
     expect(
       tester
