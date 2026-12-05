@@ -541,14 +541,14 @@ void main() {
     expect(bold('INCINERATE'), isFalse);
   });
 
-  testWidgets('attaques : immédiate des compteurs encadrée, compteurs de '
-      'chaque immédiate dans le détail d\'une chargée', (tester) async {
+  testWidgets('attaques : pas de cadre, compteurs de chaque immédiate dans '
+      'le détail d\'une chargée', (tester) async {
     final (collection, meta) = await _setUp(tester);
     await _pump(tester, 'Flambusard', collection, meta);
     String text(String key) =>
         tester.widget<Text>(find.byKey(ValueKey<String>(key))).data!;
-    // Plus d'éclair ni de compteur sous les chargées : l'immédiate de la méta
-    // (Calcination) est encadrée, sans décaler les lignes.
+    // Ni éclair, ni compteur sous les chargées, ni cadre (rien à choisir,
+    // retiré à la demande de Pickles).
     expect(find.byKey(const ValueKey<String>('fast-pick-EMBER')), findsNothing);
     expect(
       find.byKey(const ValueKey<String>('energy-count-FLAMETHROWER')),
@@ -556,9 +556,10 @@ void main() {
     );
     expect(
       find.byKey(const ValueKey<String>('fast-framed-INCINERATE')),
-      findsOneWidget,
+      findsNothing,
     );
-    expect(find.byKey(const ValueKey<String>('fast-framed-EMBER')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('energy-fast')), findsNothing);
+    expect(find.textContaining('Encadrée'), findsNothing);
     expect(
       tester.getTopLeft(find.byKey(const ValueKey<String>('move-EMBER'))).dx,
       tester.getTopLeft(find.byKey(const ValueKey<String>('move-INCINERATE'))).dx,
@@ -578,22 +579,44 @@ void main() {
         findsOneWidget);
   });
 
-  testWidgets('attaques hors méta : la meilleure immédiate encadrée',
-      (tester) async {
+  testWidgets('compteurs : l\'immédiate de la méta, sinon la meilleure, en '
+      'tête du détail', (tester) async {
     final (collection, meta) = await _setUp(tester);
     await _pump(tester, 'Flambusard', collection, meta);
+    Future<double> top(String fast) async {
+      final y = tester
+          .getTopLeft(find.byKey(ValueKey<String>('move-counts-$fast')))
+          .dy;
+      return y;
+    }
+
+    Future<void> openDetail() async {
+      final line = find.byKey(const ValueKey<String>('move-FLAMETHROWER'));
+      await tester.ensureVisible(line);
+      await tester.tap(line);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> closeDetail() async {
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+    }
+
     // Pas classé en Master : l'immédiate qui rapporte le plus par tour,
     // Calcination ((20 × 1,2 + 20) / 5 contre (7 × 1,2 + 6) / 2).
     await tester.tap(find.byKey(const ValueKey<String>('moves-league-master')));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey<String>('fast-framed-INCINERATE')),
-      findsOneWidget,
-    );
+    await openDetail();
+    expect(await top('INCINERATE'), lessThan(await top('EMBER')));
+    await closeDetail();
     // En Hyper, la méta conseille Flammèche.
-    await tester.tap(find.byKey(const ValueKey<String>('moves-league-ultra')));
+    final ultra = find.byKey(const ValueKey<String>('moves-league-ultra'));
+    await tester.ensureVisible(ultra);
+    await tester.tap(ultra);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey<String>('fast-framed-EMBER')), findsOneWidget);
+    await openDetail();
+    expect(await top('EMBER'), lessThan(await top('INCINERATE')));
+    await closeDetail();
   });
 
   testWidgets('rôle : explication en fenêtre au toucher', (tester) async {
