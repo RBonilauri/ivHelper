@@ -217,11 +217,23 @@ void _applyEffects(Move move, _Side side, _Side target) {
   }
 }
 
+/// Vrai si [move] baisse à coup sûr les stats de son lanceur (Surpuissance,
+/// Psycho Boost…).
+bool _lowersOwnStats(Move move) => move.effects.any(
+      (e) =>
+          e.chance >= 1 &&
+          e.target == StatTarget.self &&
+          e.attack + e.defense < 0,
+    );
+
 /// Attaque chargée lancée maintenant par [side], ou `null` pour attendre.
 ///
-/// L'adversaire a un bouclier : la moins chère, pour le lui faire utiliser.
-/// Sinon : celle qui le met K.O. tout de suite si possible, sinon la plus
-/// rentable (dégâts par énergie), dès qu'elle est chargée.
+/// Sans bouclier adverse : celle qui le met K.O. tout de suite si possible.
+/// Une attaque qui baisse les stats du lanceur est gardée pour achever (ou
+/// lancée s'il n'en a pas d'autre), comme le fait PvPoke. L'adversaire a un
+/// bouclier : la moins chère des autres, pour le lui faire utiliser (on
+/// attend celle-ci si elle n'est pas prête). Sinon, la plus rentable (dégâts
+/// par énergie), dès qu'elle est chargée.
 _Charged? _choose(_Side side, List<_Charged> moves, _Side target) {
   final ready = <_Charged>[
     for (final c in moves)
@@ -231,13 +243,28 @@ _Charged? _choose(_Side side, List<_Charged> moves, _Side target) {
   int cheaper(_Charged a, _Charged b) => a.cost != b.cost
       ? a.cost.compareTo(b.cost)
       : b.damage.compareTo(a.damage);
-  if (target.shields > 0) return (ready..sort(cheaper)).first;
-  final finishing = <_Charged>[
-    for (final c in ready)
-      if (c.damage >= target.hp) c,
+  if (target.shields == 0) {
+    final finishing = <_Charged>[
+      for (final c in ready)
+        if (c.damage >= target.hp) c,
+    ];
+    if (finishing.isNotEmpty) return (finishing..sort(cheaper)).first;
+  }
+  final clean = <_Charged>[
+    for (final c in moves)
+      if (!_lowersOwnStats(c.move)) c,
   ];
-  if (finishing.isNotEmpty) return (finishing..sort(cheaper)).first;
-  final preferred = (List<_Charged>.of(moves)
+  final cleanReady = <_Charged>[
+    for (final c in clean)
+      if (side.energy >= c.cost) c,
+  ];
+  if (target.shields > 0) {
+    if (cleanReady.isNotEmpty) return (cleanReady..sort(cheaper)).first;
+    if (clean.isNotEmpty) return null;
+    return (ready..sort(cheaper)).first;
+  }
+  final pool = clean.isNotEmpty ? clean : moves;
+  final preferred = (List<_Charged>.of(pool)
         ..sort((a, b) {
           final byRate = (b.damage / b.cost).compareTo(a.damage / a.cost);
           return byRate != 0 ? byRate : a.cost.compareTo(b.cost);

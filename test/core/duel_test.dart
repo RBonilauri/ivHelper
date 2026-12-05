@@ -240,6 +240,40 @@ void main() {
       expect(beats(plain, selfDebuff), isTrue);
     });
 
+    test('attaque qui baisse ses propres stats : gardée pour achever, sinon '
+        'l\'autre chargée d\'abord', () {
+      final both = _fighter(PokeType.normal, fast, const <Move>[
+        Move(
+          id: 'SUPERPOWER_LIKE',
+          nameFr: 'Surpuissance',
+          type: PokeType.normal,
+          isFast: false,
+          power: 90,
+          energy: 35,
+          effects: <StatChange>[
+            StatChange(target: StatTarget.self, attack: -1, defense: -1),
+          ],
+        ),
+        Move(
+          id: 'CLEAN',
+          nameFr: 'Plaquage',
+          type: PokeType.normal,
+          isFast: false,
+          power: 70,
+          energy: 45,
+        ),
+      ]);
+      // Port Python : 500, 387, 457 (en la lançant dès que possible : 637,
+      // 363, 333).
+      expect(
+        <int>[
+          for (final s in <int>[0, 1, 2])
+            duelResult(both, plain, shields: s).rating,
+        ],
+        <int>[500, 387, 457],
+      );
+    });
+
     test('effet aléatoire : ignoré, comme dans les simulations de PvPoke', () {
       final lucky = withEffect(const <StatChange>[
         StatChange(target: StatTarget.self, attack: 1, chance: 0.5),
