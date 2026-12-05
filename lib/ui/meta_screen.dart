@@ -566,6 +566,8 @@ class _MetaScreenState extends State<MetaScreen> {
                   ),
                 ),
         ),
+        // Même espace avant la liste, filtres repliés ou ouverts.
+        const SizedBox(height: 12),
         if (empty)
           Padding(
             padding: const EdgeInsets.all(24),
