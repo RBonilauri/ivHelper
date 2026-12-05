@@ -252,6 +252,14 @@ void main() {
     await tester.pumpAndSettle();
     // Date et état dans le « i » : pas d'erreur, donc rien en clair.
     expect(find.textContaining('mis à jour le'), findsNothing);
+    // Le « i » de la date est dans la barre du haut, pas dans la liste.
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byKey(const ValueKey<String>('info-meta-date')),
+      ),
+      findsOneWidget,
+    );
     expect(
       find.byWidgetPredicate(
         (w) => w is Tooltip && (w.message ?? '').contains('mis à jour le 20/11/2026'),
@@ -554,6 +562,63 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('importer de ma collection : recherche et ligue', (tester) async {
+    await _pumpApp(tester);
+    for (final league in <String?>[null, 'Hyper']) {
+      await tester.enterText(find.byType(TextField).first, 'Flambusard');
+      await tester.pumpAndSettle();
+      if (league != null) {
+        await tester.tap(find.text(league));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Enregistrer dans la collection'));
+      await tester.tap(find.text('Enregistrer dans la collection'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const ValueKey<String>('nav-team')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importer de ma collection').first);
+    await tester.pumpAndSettle();
+
+    final superRow = find.textContaining('Super · rang');
+    final hyperRow = find.textContaining('Hyper · rang');
+    expect(superRow, findsOneWidget);
+    expect(hyperRow, findsOneWidget);
+    // Ligue : Toutes, Super, Hyper, Master.
+    for (final key in <String>['all', 'great', 'ultra', 'master']) {
+      expect(
+        find.byKey(ValueKey<String>('import-league-$key')),
+        findsOneWidget,
+      );
+    }
+    await tester.tap(find.byKey(const ValueKey<String>('import-league-ultra')));
+    await tester.pumpAndSettle();
+    expect(superRow, findsNothing);
+    expect(hyperRow, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('import-league-all')));
+    await tester.pumpAndSettle();
+    expect(superRow, findsOneWidget);
+
+    // Recherche dans le nom (accents et majuscules ignorés).
+    final search = find.descendant(
+      of: find.byKey(const ValueKey<String>('import-search')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(search, 'FLAMB');
+    await tester.pumpAndSettle();
+    expect(superRow, findsOneWidget);
+    await tester.enterText(search, 'altaria');
+    await tester.pumpAndSettle();
+    expect(superRow, findsNothing);
+    expect(find.byKey(const ValueKey<String>('import-empty')), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
   });
 
@@ -884,6 +949,12 @@ void main() {
     expect(flambusard, findsOneWidget);
     expect(altaria, findsOneWidget);
 
+    // Filtres repliés par défaut : seule la recherche est visible.
+    expect(find.byKey(const ValueKey<String>('meta-owned')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('meta-type-dragon')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey<String>('meta-filters-toggle')));
+    await tester.pumpAndSettle();
+
     // Possédés dans la ligue affichée.
     await tester.tap(find.byKey(const ValueKey<String>('meta-owned')));
     await tester.pumpAndSettle();
@@ -892,9 +963,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('meta-owned')));
     await tester.pumpAndSettle();
 
-    // Menu déroulant des filtres : type du Pokémon.
-    // Types en ligne, comme dans la collection : pas de volet à ouvrir.
-    expect(find.text('Filtres'), findsNothing);
+    // Types en ligne dans le panneau, comme dans la collection.
     await tester.tap(find.byKey(const ValueKey<String>('meta-type-dragon')));
     await tester.pumpAndSettle();
     expect(flambusard, findsNothing);
@@ -941,6 +1010,16 @@ void main() {
     await tester.pumpAndSettle();
     final flambusard = find.byKey(const ValueKey<String>('meta-1'));
     final altaria = find.byKey(const ValueKey<String>('meta-2'));
+    await tester.tap(find.byKey(const ValueKey<String>('meta-filters-toggle')));
+    await tester.pumpAndSettle();
+    // Les nombres suivent les autres filtres (ici, le type Dragon).
+    await tester.tap(find.byKey(const ValueKey<String>('meta-type-dragon')));
+    await tester.pumpAndSettle();
+    expect(find.text('Chargeur (0)'), findsOneWidget);
+    expect(find.text('Ouvreur (1)'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('meta-type-dragon')));
+    await tester.pumpAndSettle();
+    expect(find.text('Chargeur (1)'), findsOneWidget);
     final lead = find.byKey(const ValueKey<String>('meta-role-lead'));
     await tester.ensureVisible(lead);
     expect(find.text('Ouvreur (1)'), findsOneWidget);
@@ -974,6 +1053,19 @@ void main() {
     await tester.pumpAndSettle();
     final ownedCharger =
         find.byKey(const ValueKey<String>('role-filter-charger'));
+    await tester.ensureVisible(ownedCharger);
+    expect(find.text('Chargeur (1)'), findsOneWidget);
+    // Les nombres suivent la ligue choisie (rien en Hyper), zéros affichés.
+    final hyper = find.byKey(const ValueKey<String>('league-filter-ultra'));
+    await tester.ensureVisible(hyper);
+    await tester.tap(hyper);
+    await tester.pumpAndSettle();
+    expect(find.text('Chargeur (0)'), findsOneWidget);
+    expect(find.text('Ouvreur (0)'), findsOneWidget);
+    final allLeagues = find.byKey(const ValueKey<String>('league-filter-all'));
+    await tester.ensureVisible(allLeagues);
+    await tester.tap(allLeagues);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(ownedCharger);
     expect(find.text('Chargeur (1)'), findsOneWidget);
     await tester.tap(ownedCharger);
@@ -1787,8 +1879,10 @@ void main() {
       ),
       findsNothing,
     );
-    // Une seule ligue : pas de choix de ligue.
-    expect(find.byKey(const ValueKey<String>('cup-leagues')), findsNothing);
+    // Les ligues qui ont des coupes, Super d'abord (celle des ligues).
+    expect(find.byKey(const ValueKey<String>('cup-leagues')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('cup-league-1500')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('cup-league-2500')), findsNothing);
     expect(rules('En cours'), findsOneWidget);
     expect(rules('Types exclus : Feu'), findsNothing);
     await tester.tap(find.byKey(const ValueKey<String>('cup-rules-toggle')));
@@ -1805,10 +1899,6 @@ void main() {
     expect(tester.getTopLeft(laic).dy, lessThan(tester.getTopLeft(retro).dy));
     expect(tester.getTopLeft(retro).dy,
         lessThan(tester.getTopLeft(premier).dy));
-    expect(
-      find.descendant(of: premier, matching: find.text('Super, Master')),
-      findsOneWidget,
-    );
     await tester.tap(retro);
     await tester.pumpAndSettle();
     expect(picker('Coupe Rétro'), findsOneWidget);
@@ -1817,18 +1907,27 @@ void main() {
     expect(tile(1, 'Flambusard'), findsOneWidget);
     expect(tile(2, 'Tortank'), findsOneWidget);
 
-    // Coupe à plusieurs ligues : choix de la ligue, Super d'abord.
+    // Coupe de plusieurs ligues : la même coupe dans l'autre ligue.
     await pick('premier');
-    expect(find.byKey(const ValueKey<String>('cup-leagues')), findsOneWidget);
     expect(tile(1, 'Tortank'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey<String>('cup-league-10000')));
     await tester.pumpAndSettle();
     expect(tile(1, 'Altaria'), findsOneWidget);
     expect(rules('Coupe Premier · Master'), findsOneWidget);
+    // En Master, le menu ne propose que les coupes de Master.
+    await tester.tap(find.byKey(const ValueKey<String>('cup-picker')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('cup-premier')), findsWidgets);
+    expect(find.byKey(const ValueKey<String>('cup-retro')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('cup-laic2027gbl')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey<String>('cup-premier')).last);
+    await tester.pumpAndSettle();
 
     // Fiche sur un écran étroit : le titre passe à la ligne, sans déborder.
+    await tester.tap(find.byKey(const ValueKey<String>('cup-league-1500')));
+    await tester.pumpAndSettle();
+    expect(picker('Coupe Premier'), findsOneWidget);
     await pick('retro');
-    expect(find.byKey(const ValueKey<String>('cup-leagues')), findsNothing);
     tester.view.physicalSize = const Size(360, 2200);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('meta-1')));
