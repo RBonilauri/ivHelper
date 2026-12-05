@@ -2,12 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/collection.dart';
 import '../core/poke_type.dart';
+import '../core/roles.dart';
 import '../state/collection_controller.dart';
 import 'collection_detail_screen.dart';
 import 'collection_widgets.dart';
 import 'format.dart';
 import 'move_filter.dart';
 import 'pokemon_sprite.dart';
+import 'role_chips.dart';
 import 'save_pokemon_sheet.dart';
 import 'search_field.dart';
 import 'type_badge.dart';
@@ -68,7 +70,10 @@ class CollectionScreen extends StatelessWidget {
             final metaRankOf = collection.filter.megaOnly
                 ? metaLink?.megaRankOf
                 : metaLink?.metaRankOf;
-            final rows = collection.visibleRowsWith(metaRankOf);
+            final rows = collection.visibleRowsWith(
+              metaRankOf,
+              rolesOf: metaLink?.rolesOf,
+            );
             // Mosaïque : au moins 3 colonnes, une de plus par 140 dp de
             // largeur disponible (marges de 16 dp de chaque côté).
             final columns = ((MediaQuery.sizeOf(context).width - 32) ~/ 140)
@@ -78,7 +83,11 @@ class CollectionScreen extends StatelessWidget {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                   sliver: SliverToBoxAdapter(
-                    child: _Controls(collection: collection, shown: rows.length),
+                    child: _Controls(
+                      collection: collection,
+                      shown: rows.length,
+                      rolesOf: metaLink?.rolesOf,
+                    ),
                   ),
                 ),
                 SliverPadding(
@@ -220,10 +229,15 @@ List<(int?, String, String?)> _rankOptions(String keyPrefix) =>
 /// En-tête de la collection : bouton « Filtres » (panneau replié par
 /// défaut), effacement rapide, nombre de Pokémon et tri.
 class _Controls extends StatelessWidget {
-  const _Controls({required this.collection, required this.shown});
+  const _Controls({
+    required this.collection,
+    required this.shown,
+    this.rolesOf,
+  });
 
   final CollectionController collection;
   final int shown;
+  final RolesOf? rolesOf;
 
   @override
   Widget build(BuildContext context) {
@@ -306,7 +320,7 @@ class _Controls extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           alignment: Alignment.topCenter,
           child: open
-              ? _FilterPanel(collection: collection)
+              ? _FilterPanel(collection: collection, rolesOf: rolesOf)
               : const SizedBox(width: double.infinity),
         ),
         const SizedBox(height: 6),
@@ -341,9 +355,13 @@ class _Controls extends StatelessWidget {
 /// Panneau des filtres, dans une carte : favoris, ligue, rangs, types,
 /// attaques, puis « Effacer les filtres ».
 class _FilterPanel extends StatelessWidget {
-  const _FilterPanel({required this.collection});
+  const _FilterPanel({required this.collection, this.rolesOf});
 
   final CollectionController collection;
+
+  /// Notes de rôle d'une entrée dans la ligue de son tag (`null` : pas de
+  /// méta, pas de filtre de rôle).
+  final RolesOf? rolesOf;
 
   @override
   Widget build(BuildContext context) {
@@ -419,6 +437,20 @@ class _FilterPanel extends StatelessWidget {
                     : f.copyWith(maxMetaRank: t),
               ),
             ),
+            if (rolesOf case final roles?) ...<Widget>[
+              const SizedBox(height: 4),
+              RoleFilterRow(
+                keyPrefix: 'role-filter',
+                infoKey: 'info-role-filter',
+                boardLabel: 'la ligue du tag',
+                counts: roleCounts(<RoleScores?>[
+                  for (final r in collection.visibleRowsUnfiltered)
+                    roles(r.entry),
+                ]),
+                selected: filter.roles,
+                onChanged: (s) => set((f) => f.copyWith(roles: s)),
+              ),
+            ],
             const Divider(height: 16),
             _TypeFilterRow(collection: collection),
             const SizedBox(height: 10),

@@ -141,9 +141,18 @@ class CollectionController extends ChangeNotifier {
   List<CollectionRow> get visibleRows => filterAndSort(_rows(), _filter, _sort);
 
   /// Comme [visibleRows], avec le rang méta [metaRankOf] pour le tri
-  /// « Rang méta ».
-  List<CollectionRow> visibleRowsWith(MetaRankOf? metaRankOf) =>
-      filterAndSort(_rows(), _filter, _sort, metaRankOf: metaRankOf);
+  /// « Rang méta » et les notes de rôle [rolesOf] pour le filtre de rôle.
+  List<CollectionRow> visibleRowsWith(
+    MetaRankOf? metaRankOf, {
+    RolesOf? rolesOf,
+  }) =>
+      filterAndSort(
+        _rows(),
+        _filter,
+        _sort,
+        metaRankOf: metaRankOf,
+        rolesOf: rolesOf,
+      );
 
   /// Toutes les lignes, sans filtre ni tri.
   List<CollectionRow> get visibleRowsUnfiltered => _rows();
