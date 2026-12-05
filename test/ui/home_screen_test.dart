@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/gestures.dart' show HitTestResult;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/app.dart';
@@ -946,17 +945,9 @@ void main() {
     await tester.ensureVisible(lead);
     expect(find.text('Ouvreur (1)'), findsOneWidget);
     expect(find.text('Finisseur (0)'), findsOneWidget);
-    final center = tester.getCenter(lead);
-    final hit = HitTestResult();
-    tester.binding.hitTestInView(hit, center, tester.view.viewId);
-    debugPrint('DEBUG rect ${tester.getRect(lead)} '
-        'path ${hit.path.take(12).map((e) => e.target.runtimeType).toList()}');
-    debugPrint('DEBUG onSelected ${tester.widget<FilterChip>(lead).onSelected != null}');
     await tester.tap(lead);
     await tester.pumpAndSettle();
-    debugPrint('DEBUG after ${tester.widget<FilterChip>(lead).selected}');
     expect(tester.widget<FilterChip>(lead).selected, isTrue);
-    debugPrint('DEBUG tuiles: ${find.byType(Card).evaluate().map((e) => e.widget.key).toList()}');
     expect(flambusard, findsNothing);
     expect(altaria, findsOneWidget);
     expect(find.text('Rôles · 1 choisi'), findsOneWidget);

@@ -302,7 +302,6 @@ class RoleFilterRow extends StatelessWidget {
                 key: ValueKey<String>('$keyPrefix-${r.key}'),
                 avatar: Icon(roleIcons[r], size: 18),
                 label: Text('${r.label} (${counts[r] ?? 0})'),
-                tooltip: r.explanation,
                 showCheckmark: false,
                 visualDensity: VisualDensity.compact,
                 selected: selected.contains(r),
