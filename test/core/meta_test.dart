@@ -51,6 +51,32 @@ void main() {
     );
   });
 
+  test('rôle : parmi les deux meilleurs, un des rôles choisis suffit', () {
+    final withRoles = MetaSnapshot.fromJson(fakeMetaJson(
+      withAltaria: true,
+      roles: <num>[87.7, 86.6, 91, 94.6, 85.1, 94],
+      altariaRoles: <num>[92, 80, 95, 70, 75, 90],
+    )).leagues[MetaLeague.great]!;
+    expect(
+      names(filterMeta(withRoles, roles: {PokemonRole.charger})),
+      ['Flambusard'],
+    );
+    expect(
+      names(filterMeta(withRoles, roles: {PokemonRole.lead})),
+      ['Altaria'],
+    );
+    expect(
+      names(filterMeta(
+        withRoles,
+        roles: {PokemonRole.charger, PokemonRole.switcher},
+      )),
+      ['Flambusard', 'Altaria'],
+    );
+    expect(filterMeta(withRoles, roles: {PokemonRole.closer}), isEmpty);
+    // Sans notes de rôle : rien ne passe.
+    expect(filterMeta(great, roles: {PokemonRole.charger}), isEmpty);
+  });
+
   test('la fiche méta d\'une espèce dans une ligue', () {
     expect(data.entryFor('Altaria', MetaLeague.great)?.rank, 2);
     expect(data.entryFor('Altaria', MetaLeague.ultra), isNull);

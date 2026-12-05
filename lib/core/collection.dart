@@ -1,6 +1,7 @@
 import 'league.dart';
 import 'moves.dart';
 import 'poke_type.dart';
+import 'roles.dart';
 import 'species_repository.dart';
 import 'stats.dart';
 
@@ -360,7 +361,11 @@ class CollectionFilter {
     this.movesEither = false,
     this.query = '',
     this.megaOnly = false,
+    this.roles = const <PokemonRole>{},
   });
+
+  /// Rôles choisis (vide : tous).
+  final Set<PokemonRole> roles;
 
   /// Vrai pour ne garder que les Pokémon avec au moins une forme méga
   /// cochée (le rang méta est alors celui de leur meilleure méga, dans la
@@ -438,6 +443,7 @@ class CollectionFilter {
     bool? movesEither,
     String? query,
     bool? megaOnly,
+    Set<PokemonRole>? roles,
   }) =>
       CollectionFilter(
         league: clearLeague ? null : (league ?? this.league),
@@ -498,6 +504,9 @@ class CollectionFilter {
 /// Rang méta d'une entrée dans la ligue de son tag, ou `null` si non classée.
 typedef MetaRankOf = int? Function(CollectionEntry entry);
 
+/// Notes de rôle d'une entrée dans la ligue de son tag, ou `null`.
+typedef RolesOf = RoleScores? Function(CollectionEntry entry);
+
 /// Applique [filter] à [rows] puis les trie selon [sort] ; [metaRankOf] sert
 /// au filtre de rang de ligue et au tri par rang méta (sans lui, tous sont
 /// « non classés »).
@@ -506,6 +515,7 @@ List<CollectionRow> filterAndSort(
   CollectionFilter filter,
   CollectionSort sort, {
   MetaRankOf? metaRankOf,
+  RolesOf? rolesOf,
 }) {
   final list = rows.where((r) => filter.accepts(r, metaRankOf)).toList();
   int byName(CollectionRow a, CollectionRow b) => normalizeName(

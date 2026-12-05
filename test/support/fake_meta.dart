@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:ivhelper/state/meta_controller.dart';
 
 /// Méta minimale : Flambusard en tête de la ligue super ([withAltaria] :
-/// Altaria, Dragon/Vol, en deuxième).
+/// Altaria, Dragon/Vol, en deuxième ; [roles] et [altariaRoles] : notes
+/// de rôle PvPoke).
 String fakeMetaJson({
   String updated = '2026-11-20',
   String name = 'Flambusard',
@@ -14,6 +15,7 @@ String fakeMetaJson({
   List<Object?> megaGreat = const <Object?>[],
   List<Object?>? cups,
   List<num>? roles,
+  List<num>? altariaRoles,
 }) =>
     jsonEncode(<String, Object?>{
       'updated': updated,
@@ -65,6 +67,7 @@ String fakeMetaJson({
               ],
               'bestMatchups': <String>['Flambusard'],
               'worstMatchups': <String>['Florges'],
+              if (altariaRoles != null) 'roles': altariaRoles,
             },
         ],
         'ultra': <Object?>[],

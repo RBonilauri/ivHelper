@@ -458,6 +458,7 @@ List<MetaEntry> filterMeta(
   String query = '',
   Set<PokeType> types = const <PokeType>{},
   Set<PokeType> moveTypes = const <PokeType>{},
+  Set<PokemonRole> roles = const <PokemonRole>{},
   bool Function(MetaEntry entry)? keep,
 }) {
   final q = normalizeName(query);

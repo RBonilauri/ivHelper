@@ -917,6 +917,76 @@ void main() {
     expect(altaria, findsNothing);
   });
 
+  testWidgets('filtre par rôle : liste méta et collection', (tester) async {
+    await _pumpApp(
+      tester,
+      meta: fakeMetaJson(
+        withAltaria: true,
+        // Flambusard : Chargeur et Régularité ; Altaria : Relais et Ouvreur.
+        roles: <num>[87.7, 86.6, 91, 94.6, 85.1, 94],
+        altariaRoles: <num>[92, 80, 95, 70, 75, 90],
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'Flambusard');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Enregistrer dans la collection'));
+    await tester.tap(find.text('Enregistrer dans la collection'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 6));
+
+    // Méta : une pastille par rôle, avec le nombre de Pokémon.
+    await tester.tap(find.byKey(const ValueKey<String>('nav-meta')));
+    await tester.pumpAndSettle();
+    final flambusard = find.byKey(const ValueKey<String>('meta-1'));
+    final altaria = find.byKey(const ValueKey<String>('meta-2'));
+    final lead = find.byKey(const ValueKey<String>('meta-role-lead'));
+    await tester.ensureVisible(lead);
+    expect(find.text('Ouvreur (1)'), findsOneWidget);
+    expect(find.text('Finisseur (0)'), findsOneWidget);
+    await tester.tap(lead);
+    await tester.pumpAndSettle();
+    expect(flambusard, findsNothing);
+    expect(altaria, findsOneWidget);
+    expect(find.text('Rôles · 1 choisi'), findsOneWidget);
+    // Plusieurs rôles : un seul suffit.
+    final charger = find.byKey(const ValueKey<String>('meta-role-charger'));
+    await tester.ensureVisible(charger);
+    await tester.tap(charger);
+    await tester.pumpAndSettle();
+    expect(flambusard, findsOneWidget);
+    expect(altaria, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('meta-role-lead')));
+    await tester.pumpAndSettle();
+    expect(flambusard, findsOneWidget);
+    expect(altaria, findsNothing);
+    expect(
+      find.byKey(const ValueKey<String>('info-meta-role-filter')),
+      findsOneWidget,
+    );
+
+    // Collection : rôles de la ligue du tag (Super).
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('filters-toggle')));
+    await tester.pumpAndSettle();
+    final ownedCharger =
+        find.byKey(const ValueKey<String>('role-filter-charger'));
+    await tester.ensureVisible(ownedCharger);
+    expect(find.text('Chargeur (1)'), findsOneWidget);
+    await tester.tap(ownedCharger);
+    await tester.pumpAndSettle();
+    expect(find.text('1 Pokémon sur 1'), findsOneWidget);
+    await tester.tap(ownedCharger);
+    await tester.pumpAndSettle();
+    final ownedLead = find.byKey(const ValueKey<String>('role-filter-lead'));
+    await tester.ensureVisible(ownedLead);
+    await tester.tap(ownedLead);
+    await tester.pumpAndSettle();
+    expect(find.text('0 Pokémon sur 1'), findsOneWidget);
+  });
+
   testWidgets('la fiche de collection ouvre la fiche méta de sa ligue',
       (tester) async {
     await _pumpApp(tester);
