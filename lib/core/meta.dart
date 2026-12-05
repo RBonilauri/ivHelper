@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'league.dart';
 import 'poke_type.dart';
+import 'roles.dart';
 import 'species_repository.dart';
 
 /// Ligue couverte par la méta.
@@ -126,6 +127,7 @@ class MetaEntry {
     required this.charged,
     required this.bestMatchups,
     required this.worstMatchups,
+    this.roles,
   });
 
   /// Rang dans la ligue (1 = meilleur).
@@ -153,6 +155,9 @@ class MetaEntry {
   final List<MetaMove> charged;
 
   /// Adversaires contre lesquels il s'en sort le mieux.
+  /// Notes PvPoke de ses rôles (ouvreur, finisseur…), ou `null`.
+  final RoleScores? roles;
+
   final List<String> bestMatchups;
 
   /// Adversaires qui le mettent le plus en difficulté.
@@ -411,6 +416,7 @@ MetaEntry _entry(Map<String, dynamic> raw) => MetaEntry(
       ],
       bestMatchups: _strings(raw['bestMatchups']),
       worstMatchups: _strings(raw['worstMatchups']),
+      roles: RoleScores.fromJson(raw['roles']),
     );
 
 MetaCup _cup(Map<String, dynamic> raw) => MetaCup(

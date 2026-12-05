@@ -14,7 +14,8 @@ const _json = '''
                 {"target": "opponent", "atk": 0, "def": -1, "chance": 1}]},
   "ACID_SPRAY": {"fast": false, "name": "Bombe Acide", "power": 20, "type": "poison", "energy": 45,
     "effects": [{"target": "opponent", "atk": 0, "def": -2, "chance": 1}]},
-  "MUD_BOMB": {"fast": false, "name": "Boue-Bombe", "power": 60, "type": "ground", "energy": 33}
+  "MUD_BOMB": {"fast": false, "name": "Boue-Bombe", "power": 60, "type": "ground", "energy": 33,
+    "archetype": "Spam/Bait"}
 }
 ''';
 
@@ -82,6 +83,19 @@ void main() {
       moves['ICY_WIND']!.effects.single.target,
       StatTarget.opponent,
     );
+  });
+
+  test('catégorie PvPoke lue si présente', () {
+    expect(book['MUD_BOMB']!.archetype, 'Spam/Bait');
+    expect(book['IRON_HEAD']!.archetype, isNull);
+  });
+
+  test('les vraies attaques ont leur catégorie PvPoke', () async {
+    final moves = await MoveBook.load();
+    final all = moves.all.toList();
+    final tagged = all.where((m) => m.archetype != null).length;
+    // Presque toutes (Morphing, Lutte… n'en ont pas).
+    expect(tagged, greaterThan(all.length * 0.9));
   });
 
   test('MoveBook.all : toutes les attaques, par nom', () {

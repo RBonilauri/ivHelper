@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/core/league.dart';
 import 'package:ivhelper/core/meta.dart';
+import 'package:ivhelper/core/roles.dart';
 import 'package:ivhelper/core/poke_type.dart';
 import 'package:ivhelper/core/species_repository.dart';
 import 'package:ivhelper/core/stats.dart';
@@ -180,6 +181,19 @@ void main() {
       expect(data.rankedCount('great'), isNull);
       expect(data.fullRankOf(first.name, 'little'), isNull);
     });
+  });
+
+  test('rôles PvPoke lus si présents (six notes)', () {
+    final withRoles = MetaSnapshot.fromJson(
+      fakeMetaJson(
+        withAltaria: true,
+        roles: <num>[87.7, 86.6, 91, 94.6, 85.1, 94],
+      ),
+    );
+    final entries = withRoles.leagues[MetaLeague.great]!;
+    expect(entries[0].roles!.of(PokemonRole.charger), 94.6);
+    expect(entries[0].roles!.of(PokemonRole.lead), 87.7);
+    expect(entries[1].roles, isNull);
   });
 
   group('coupes', () {
