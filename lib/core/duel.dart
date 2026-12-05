@@ -104,10 +104,12 @@ int pvpDamage(
 }) {
   final stab = attacker.types.contains(move.type) ? _stab : 1.0;
   final mega = move.megaBonus ? _megaBonus : 1.0;
+  final atk = attacker.atk * statStageMultiplier(attackStage);
+  final def = defender.def * statStageMultiplier(defenseStage);
   return (move.power *
               stab *
               mega *
-              (attacker.atk / defender.def) *
+              (atk / def) *
               effectiveness(move.type, defender.types) *
               0.5 *
               pvpDamageBonus)
@@ -117,7 +119,8 @@ int pvpDamage(
 
 /// Multiplicateur d'un cran de stats (−4 à +4), comme le jeu et PvPoke :
 /// (4 + n) / 4 en hausse, 4 / (4 − n) en baisse.
-double statStageMultiplier(int stage) => 1;
+double statStageMultiplier(int stage) =>
+    stage >= 0 ? (4 + stage) / 4 : 4 / (4 - stage);
 
 /// Issue d'un duel, vue du premier Pokémon.
 enum DuelOutcome {
@@ -161,10 +164,14 @@ class Matchup {
 }
 
 class _Charged {
-  const _Charged(this.cost, this.damage);
+  const _Charged(this.move, this.damage);
 
-  final int cost;
+  final Move move;
+
+  /// Dégâts avec les crans de stats en cours.
   final int damage;
+
+  int get cost => move.energy;
 }
 
 class _Side {
@@ -177,6 +184,37 @@ class _Side {
 
   /// Tours restants de l'immédiate en cours (0 : libre).
   int cooldown = 0;
+
+  /// Crans d'attaque et de défense en cours (−4 à +4).
+  int attackStage = 0;
+  int defenseStage = 0;
+
+  /// Dégâts de [move] de ce côté sur [target], crans en cours compris.
+  int damageOn(Move move, _Side target) => pvpDamage(
+        move,
+        fighter,
+        target.fighter,
+        attackStage: attackStage,
+        defenseStage: target.defenseStage,
+      );
+
+  /// Attaques chargées de ce côté, avec leurs dégâts actuels sur [target].
+  List<_Charged> chargedOn(_Side target) => <_Charged>[
+        for (final c in fighter.charged) _Charged(c, damageOn(c, target)),
+      ];
+}
+
+/// Applique les changements de stats sûrs (probabilité 1) de [move], lancée
+/// par [side] sur [target] : bouclier ou pas, comme dans le jeu. Les effets
+/// aléatoires sont ignorés, comme dans les simulations de PvPoke.
+void _applyEffects(Move move, _Side side, _Side target) {
+  for (final e in move.effects) {
+    if (e.chance < 1) continue;
+    final who = e.target == StatTarget.self ? side : target;
+    who
+      ..attackStage = math.max(-4, math.min(4, who.attackStage + e.attack))
+      ..defenseStage = math.max(-4, math.min(4, who.defenseStage + e.defense));
+  }
 }
 
 /// Attaque chargée lancée maintenant par [side], ou `null` pour attendre.
@@ -215,8 +253,11 @@ void _fire(_Side side, _Charged move, _Side target) {
     target.shields--;
     target.hp -= 1;
   } else {
-    target.hp -= move.damage;
+    // Dégâts au moment du lancer : une chargée adverse du même tour a pu
+    // changer les crans.
+    target.hp -= side.damageOn(move.move, target);
   }
+  _applyEffects(move.move, side, target);
 }
 
 DuelOutcome? _ended(_Side a, _Side b) {
@@ -230,7 +271,8 @@ DuelOutcome? _ended(_Side a, _Side b) {
 /// tour (0,5 s) : attaques immédiates (dégâts et énergie), attaques chargées
 /// dès que la stratégie le permet, boucliers toujours utilisés. Deux
 /// chargées lancées au même tour : la plus forte attaque passe d'abord.
-/// Les changements de stats des attaques ne sont pas pris en compte.
+/// Changements de stats des chargées (probabilité 1) appliqués, bouclier ou
+/// pas ; les effets aléatoires sont ignorés.
 DuelOutcome duel(Fighter a, Fighter b, {int shields = 1}) =>
     duelResult(a, b, shields: shields).outcome;
 
@@ -258,18 +300,10 @@ Matchup matchup(Fighter a, Fighter b) {
 (DuelOutcome, int, int) _duel(Fighter a, Fighter b, {int shields = 1}) {
   final sa = _Side(a, shields);
   final sb = _Side(b, shields);
-  final fastA = pvpDamage(a.fast, a, b);
-  final fastB = pvpDamage(b.fast, b, a);
-  final chargedA = <_Charged>[
-    for (final c in a.charged) _Charged(c.energy, pvpDamage(c, a, b)),
-  ];
-  final chargedB = <_Charged>[
-    for (final c in b.charged) _Charged(c.energy, pvpDamage(c, b, a)),
-  ];
   for (var turn = 0; turn < _maxTurns; turn++) {
     // Attaques chargées, seulement entre deux immédiates.
-    final useA = sa.cooldown == 0 ? _choose(sa, chargedA, sb) : null;
-    final useB = sb.cooldown == 0 ? _choose(sb, chargedB, sa) : null;
+    final useA = sa.cooldown == 0 ? _choose(sa, sa.chargedOn(sb), sb) : null;
+    final useB = sb.cooldown == 0 ? _choose(sb, sb.chargedOn(sa), sa) : null;
     if (useA != null && useB != null && a.atk == b.atk) {
       _fire(sa, useA, sb);
       _fire(sb, useB, sa);
@@ -289,14 +323,14 @@ Matchup matchup(Fighter a, Fighter b) {
     if (useA == null) {
       if (sa.cooldown == 0) sa.cooldown = a.fast.turns;
       if (--sa.cooldown == 0) {
-        damageToB = fastA;
+        damageToB = sa.damageOn(a.fast, sb);
         sa.energy = math.min(_maxEnergy, sa.energy + a.fast.energyGain);
       }
     }
     if (useB == null) {
       if (sb.cooldown == 0) sb.cooldown = b.fast.turns;
       if (--sb.cooldown == 0) {
-        damageToA = fastB;
+        damageToA = sb.damageOn(b.fast, sa);
         sb.energy = math.min(_maxEnergy, sb.energy + b.fast.energyGain);
       }
     }
