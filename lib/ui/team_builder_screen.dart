@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../core/best_team.dart';
 import '../core/collection.dart';
 import '../core/duel.dart';
-import '../core/league.dart';
 import '../core/meta.dart';
 import '../core/roles.dart';
 import '../core/moves.dart';
