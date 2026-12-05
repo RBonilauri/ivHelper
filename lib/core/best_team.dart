@@ -76,7 +76,12 @@ class TeamProposal {
     required this.covered,
     required this.total,
     required this.threats,
+    this.doubled = 0,
   });
+
+  /// Adversaires battus par au moins deux membres : plus il y en a, plus la
+  /// couverture est solide (un seul membre peut tomber ou être mal placé).
+  final int doubled;
 
   /// Les trois membres, dans l'ordre de la collection.
   final List<TeamCandidate> members;

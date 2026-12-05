@@ -247,15 +247,17 @@ void main() {
       expect(m.moveTypes, <PokeType>[PokeType.dark, PokeType.ice]);
     });
 
-    test('hors méta : attaques apprenables pour les types', () {
+    test('hors méta : attaques probables (méta d\'une autre ligue), duel '
+        'possible', () {
       final m = threatMember(species, MetaLeague.ultra, meta, moves);
       expect(m.metaName, isNull);
+      expect(m.moveTypes, <PokeType>[PokeType.water]);
+      expect(m.fighter, isNotNull);
+      expect(m.fighter!.fast.id, 'WATER_GUN');
       expect(
-        m.moveTypes,
-        <PokeType>[PokeType.water, PokeType.dark, PokeType.ice],
+        <String>[for (final c in m.fighter!.charged) c.id],
+        <String>['HYDRO_CANNON'],
       );
-      // Ni attaque choisie ni méta : pas de duel possible.
-      expect(m.fighter, isNull);
     });
   });
 }
