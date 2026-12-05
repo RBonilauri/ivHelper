@@ -134,6 +134,26 @@ void main() {
     );
     expect(find.byKey(const ValueKey<String>('info-best-ranking')),
         findsOneWidget);
+    // Top 50 par défaut, top 100 au choix (la méta de test n'en a que 3).
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.byKey(const ValueKey<String>('best-top-50')),
+          )
+          .selected,
+      isTrue,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('best-top-100')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.byKey(const ValueKey<String>('best-top-100')),
+          )
+          .selected,
+      isTrue,
+    );
+    expect(find.text('Couvre 100 % du top 3'), findsOneWidget);
 
     // En Hyper, rien n'est tagué.
     await tester.tap(find.byKey(const ValueKey<String>('best-league-ultra')));

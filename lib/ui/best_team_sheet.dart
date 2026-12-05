@@ -15,7 +15,7 @@ import 'type_badge.dart';
 /// Explication de « Ma meilleure équipe », dans la bulle « i ».
 const String bestTeamExplanation =
     'Parmi tes Pokémon tagués dans la ligue, les trois espèces différentes '
-    'qui contrent le plus d\'adversaires du top 50 de la méta PvPoke (le haut '
+    'qui contrent le plus d\'adversaires du top 50 (ou 100) de la méta PvPoke (le haut '
     'du classement compte davantage). Contre chaque adversaire (meilleurs IV '
     'de la ligue, attaques conseillées par PvPoke), un duel est estimé tour '
     'par tour avec tes IV et tes attaques : dégâts selon les stats, le type '
@@ -66,6 +66,12 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
   /// Ligue choisie (avec ou sans méga ; pas de méta en Mini).
   MetaLeague _board = MetaLeague.great;
 
+  /// Nombre d'adversaires du haut de la méta pris en compte.
+  int _top = 50;
+
+  /// Choix proposés pour [_top].
+  static const List<int> _tops = <int>[50, 100];
+
   /// Pokémon imposés (clés [TeamCandidate.key]), par ligue.
   final Map<MetaLeague, List<String>> _imposed = <MetaLeague, List<String>>{};
 
@@ -111,12 +117,13 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
     List<TeamCandidate> imposed,
   ) {
     final keys = <String>[for (final c in imposed) c.key];
+    final top = _top;
     return _cache.putIfAbsent(
-        '${data.updated}|${board.key}|${keys.join(',')}', () {
+        '${data.updated}|${board.key}|$top|${keys.join(',')}', () {
       final opponents = data.leagues[board] ?? const <MetaEntry>[];
-      final foes = opponents.take(50).toList();
+      final foes = opponents.take(top).toList();
       final fighters = _fighters.putIfAbsent(
-        '${data.updated}|${board.key}',
+        '${data.updated}|${board.key}|$top',
         () => <Fighter?>[
           for (final o in foes)
             metaFighter(o, board.league, widget.repository, widget.moves),
@@ -125,6 +132,7 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
       return bestTeams(
         candidates,
         foes,
+        top: top,
         opponentFighters: fighters,
         imposed: keys.toSet(),
       );
@@ -185,9 +193,11 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
             ? const <TeamProposal>[]
             : _proposals(data, _board, candidates, imposed);
         final imposedKeys = <String>{for (final c in imposed) c.key};
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        // Toute la feuille défile d'un bloc : les puces du haut ne prennent
+        // jamais la place des équipes.
+        return ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 16),
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -231,6 +241,16 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
                   spacing: 8,
                   runSpacing: 4,
                   children: <Widget>[
+                    for (final t in _tops)
+                      ChoiceChip(
+                        key: ValueKey<String>('best-top-$t'),
+                        label: Text('Top $t'),
+                        tooltip: 'Adversaires pris en compte : les $t premiers '
+                            'de la méta',
+                        selected: t == _top,
+                        showCheckmark: false,
+                        onSelected: (_) => setState(() => _top = t),
+                      ),
                     for (final c in imposed)
                       InputChip(
                         key: ValueKey<String>('best-imposed-${c.key}'),
@@ -266,18 +286,15 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
                 'ligue ${_board.league.label} dans ta collection.',
               )
             else
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  itemCount: proposals.length,
-                  itemBuilder: (context, i) => _ProposalCard(
+              for (var i = 0; i < proposals.length; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _ProposalCard(
                     index: i,
                     proposal: proposals[i],
                     imposed: imposedKeys,
                   ),
                 ),
-              ),
           ],
         );
       },
@@ -299,13 +316,16 @@ class _Message extends StatelessWidget {
 
 /// Comment les équipes sont classées, dans le « i » du titre.
 const String bestTeamRanking =
-    'Note de chaque équipe : 60 % pour la couverture du top 50 (au moins un '
-    'membre bat l\'adversaire, le haut de la méta compte davantage), 30 % '
-    'pour la force de ses membres (note PvPoke, 0 hors méta) et 10 % pour '
-    'la solidité (adversaires battus par au moins deux membres). Une équipe '
-    'de Pokémon faibles qui couvre tout sur le papier ne passe donc pas '
-    'devant une équipe forte. Duels estimés avec tes attaques enregistrées, '
-    'sinon celles de la méta, sinon ses attaques les plus probables.';
+    'Note de chaque équipe : 45 % pour la couverture du top 50 ou 100 (au '
+    'moins un membre bat l\'adversaire, le haut de la méta compte '
+    'davantage), 15 % pour la marge (note du meilleur duel contre chaque '
+    'adversaire, de 0 à 1000 comme PvPoke : gagner largement vaut mieux que '
+    'de justesse), 30 % pour la force de ses membres (note PvPoke, 0 hors '
+    'méta) et 10 % pour la solidité (adversaires battus par au moins deux '
+    'membres). Jusqu\'à 10 % de moins si deux membres sont faibles au même '
+    'type, selon la présence de ce type dans les attaques adverses. Duels '
+    'estimés avec tes attaques enregistrées, sinon celles de la méta, sinon '
+    'ses attaques les plus probables.';
 
 class _ProposalCard extends StatelessWidget {
   const _ProposalCard({
@@ -349,6 +369,20 @@ class _ProposalCard extends StatelessWidget {
               key: ValueKey<String>('best-depth-$index'),
               style: theme.textTheme.bodySmall,
             ),
+            Text(
+              'Marge moyenne : ${(p.margin * 1000).round()} / 1000',
+              key: ValueKey<String>('best-margin-$index'),
+              style: theme.textTheme.bodySmall,
+            ),
+            if (p.sharedWeaknesses.isNotEmpty)
+              Text(
+                'Faiblesse partagée : '
+                '${p.sharedWeaknesses.map((t) => t.nameFr).join(', ')}',
+                key: ValueKey<String>('best-shared-$index'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
             const SizedBox(height: 8),
             for (final m in p.members)
               _MemberLine(member: m, imposed: imposed.contains(m.key)),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'collection.dart';
 import 'duel.dart';
 import 'meta.dart';
@@ -78,7 +80,18 @@ class TeamProposal {
     required this.total,
     required this.threats,
     this.doubled = 0,
+    this.margin = 0,
+    this.sharedWeaknesses = const <PokeType>[],
   });
+
+  /// Marge moyenne, de 0 à 1 : pour chaque adversaire (pondéré), la note du
+  /// meilleur duel d'un membre (note PvPoke / 1000) ; sans duel possible, 1
+  /// s'il est contré, 0 sinon.
+  final double margin;
+
+  /// Types qui touchent au moins deux membres en super efficace et que
+  /// l'on croise dans les attaques du top, du plus présent au moins présent.
+  final List<PokeType> sharedWeaknesses;
 
   /// Adversaires battus par au moins deux membres : plus il y en a, plus la
   /// couverture est solide (un seul membre peut tomber ou être mal placé).
@@ -137,10 +150,13 @@ const int _poolSize = 40;
 /// [candidates], contre les [top] premiers de [opponents].
 ///
 /// L'adversaire de rang i (à partir de 0) sur N pèse `2 − i/N`. Note d'une
-/// équipe : 0,6 × couverture pondérée (au moins un membre bat l'adversaire)
-/// + 0,3 × force (moyenne des notes PvPoke des membres, 0 hors méta) + 0,1 ×
-/// solidité (part pondérée des adversaires battus par au moins deux
-/// membres) ; égalités : couverture, puis somme des rangs d'IV. Pour une même espèce (et même état obscur), seul
+/// équipe : 0,45 × couverture pondérée (au moins un membre bat
+/// l'adversaire) + 0,15 × marge (meilleure note de duel d'un membre, de 0 à
+/// 1) + 0,3 × force (moyenne des notes PvPoke des membres, 0 hors méta) +
+/// 0,1 × solidité (part pondérée des adversaires battus par au moins deux
+/// membres) − 0,1 × faiblesses partagées (présence dans les attaques
+/// adverses des types qui touchent deux membres en super efficace) ;
+/// égalités : couverture, puis somme des rangs d'IV. Pour une même espèce (et même état obscur), seul
 /// le meilleur rang d'IV est gardé. Liste vide s'il y a moins de trois
 /// espèces. [opponentFighters] (même ordre que [opponents]) permet les duels
 /// estimés contre les adversaires connus.
@@ -198,19 +214,33 @@ List<TeamProposal> bestTeams(
       if (isForced(unique[i])) i,
   ];
 
-  final masks = <List<bool>>[
+  final results = <List<({bool wins, double margin})>>[
     for (final c in unique)
-      <bool>[
+      <({bool wins, double margin})>[
         for (var i = 0; i < n; i++)
-          counters(
+          _assess(
             c,
             foes[i],
-            opponent: opponentFighters != null && i < opponentFighters.length
+            opponentFighters != null && i < opponentFighters.length
                 ? opponentFighters[i]
                 : null,
           ),
       ],
   ];
+  final masks = <List<bool>>[
+    for (final r in results) <bool>[for (final x in r) x.wins],
+  ];
+  // Part (pondérée) des adversaires qui ont une attaque de chaque type.
+  final presence = <PokeType, double>{};
+  for (var i = 0; i < n; i++) {
+    final types = <PokeType>{
+      foes[i].fast.type,
+      for (final m in foes[i].charged) m.type,
+    };
+    for (final t in types) {
+      presence[t] = (presence[t] ?? 0) + weights[i] / totalWeight;
+    }
+  }
   double weightOf(List<bool> covered) {
     var w = 0.0;
     for (var i = 0; i < n; i++) {
@@ -248,6 +278,20 @@ List<TeamProposal> bestTeams(
                 (masks[idx[2]][i] ? 1 : 0),
         ];
         final covered = <bool>[for (final w in wins) w > 0];
+        var marginSum = 0.0;
+        for (var i = 0; i < n; i++) {
+          var best = 0.0;
+          for (final k in idx) {
+            if (results[k][i].margin > best) best = results[k][i].margin;
+          }
+          marginSum += best * weights[i];
+        }
+        final margin = totalWeight == 0 ? 0.0 : marginSum / totalWeight;
+        final shared = _sharedWeaknesses(team, presence);
+        final penalty = math.min(
+          1.0,
+          shared.fold<double>(0, (a, t) => a + presence[t]!),
+        );
         final twice = <bool>[for (final w in wins) w > 1];
         final coverage =
             totalWeight == 0 ? 0.0 : weightOf(covered) / totalWeight;
@@ -260,10 +304,14 @@ List<TeamProposal> bestTeams(
             covered,
             coverage,
             _coverageWeight * coverage +
+                _marginWeight * margin +
                 _strengthWeight * strength +
-                _depthWeight * depth,
+                _depthWeight * depth -
+                _sharedWeight * penalty,
             twice.where((t) => t).length,
             team.fold<int>(0, (a, c) => a + c.ivRank),
+            margin,
+            shared,
           ),
         );
       }
@@ -283,6 +331,8 @@ List<TeamProposal> bestTeams(
         coverage: s.coverage,
         covered: s.covered.where((c) => c).length,
         doubled: s.doubled,
+        margin: s.margin,
+        sharedWeaknesses: s.shared,
         total: n,
         threats: <String>[
           for (var i = 0; i < n; i++)
@@ -305,6 +355,8 @@ class _Scored {
     this.score,
     this.doubled,
     this.ivRanks,
+    this.margin,
+    this.shared,
   );
 
   final List<TeamCandidate> team;
@@ -313,11 +365,61 @@ class _Scored {
   final double score;
   final int doubled;
   final int ivRanks;
+  final double margin;
+  final List<PokeType> shared;
 }
+
+/// Résultat de [c] contre l'adversaire [o] : le contre-t-il, et avec quelle
+/// marge (0 à 1) ? Duel possible : bilan des trois duels ([matchup], note /
+/// 1000) ; sinon [counters], avec une marge neutre ([_fallbackWin] ou
+/// [_fallbackLoss]) pour ne pas avantager les Pokémon sans duel.
+({bool wins, double margin}) _assess(
+  TeamCandidate c,
+  MetaEntry o,
+  Fighter? opponent,
+) {
+  final mine = c.fighter;
+  if (mine != null && opponent != null) {
+    final m = matchup(mine, opponent);
+    return (wins: m.beats, margin: m.rating / 1000);
+  }
+  final wins = counters(c, o);
+  return (wins: wins, margin: wins ? _fallbackWin : _fallbackLoss);
+}
+
+/// Types qui touchent au moins deux membres de [team] en super efficace et
+/// que l'on croise dans les attaques adverses ([presence] > 0), du plus
+/// présent au moins présent.
+List<PokeType> _sharedWeaknesses(
+  List<TeamCandidate> team,
+  Map<PokeType, double> presence,
+) {
+  final shared = <PokeType>[
+    for (final t in PokeType.values)
+      if ((presence[t] ?? 0) > 0 &&
+          team.where((m) => effectiveness(t, m.types) >= _superEffective)
+                  .length >=
+              2)
+        t,
+  ]..sort((a, b) => presence[b]!.compareTo(presence[a]!));
+  return shared;
+}
+
+/// Marge prêtée sans duel possible : victoire ou défaite « moyenne ».
+const double _fallbackWin = 0.6;
+const double _fallbackLoss = 0.4;
 
 /// Poids de la couverture (au moins un membre bat l'adversaire) dans la note
 /// d'une équipe.
-const double _coverageWeight = 0.6;
+const double _coverageWeight = 0.45;
+
+/// Poids de la marge des duels ([TeamProposal.margin]) : gagner largement
+/// vaut mieux que gagner de justesse.
+const double _marginWeight = 0.15;
+
+/// Poids retiré par les faiblesses partagées, au prorata de la présence de
+/// ces types dans les attaques adverses.
+const double _sharedWeight = 0.1;
 
 /// Poids de la force des membres (moyenne de leurs notes PvPoke sur 100,
 /// 0 hors méta) : une équipe de Pokémon faibles qui couvre tout sur le

@@ -154,6 +154,43 @@ void main() {
     expect(beats(slow, quick), isFalse);
   });
 
+  test('note du duel de 0 à 1000 selon les PV restants (comme PvPoke)', () {
+    // Valeurs vérifiées par un port Python indépendant du duel.
+    final charged = <Move>[_charged(PokeType.normal, 100, 50)];
+    final quick = _fighter(
+      PokeType.normal,
+      _fast(PokeType.normal, 3, 10, 1),
+      charged,
+    );
+    final slow = _fighter(
+      PokeType.normal,
+      _fast(PokeType.normal, 3, 3, 1),
+      charged,
+    );
+    expect(
+      <int>[
+        for (final s in <int>[0, 1, 2]) duelResult(quick, slow, shields: s).rating,
+      ],
+      <int>[890, 827, 777],
+    );
+    expect(
+      <int>[
+        for (final s in <int>[0, 1, 2]) duelResult(slow, quick, shields: s).rating,
+      ],
+      <int>[110, 173, 223],
+    );
+    expect(duelResult(quick, slow, shields: 0).outcome, DuelOutcome.win);
+    // Miroir : K.O. en même temps, 500.
+    expect(duelResult(slow, slow).rating, 500);
+
+    final m = matchup(quick, slow);
+    expect(m.wins, 3);
+    expect(m.beats, isTrue);
+    expect(m.rating, closeTo(831.333, 0.001));
+    expect(matchup(slow, quick).wins, 0);
+    expect(matchup(slow, quick).beats, isFalse);
+  });
+
   test('l\'avantage de type ne suffit pas avec des attaques trop faibles', () {
     final water = _fighter(
       PokeType.water,
