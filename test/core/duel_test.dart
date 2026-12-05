@@ -154,6 +154,102 @@ void main() {
     expect(beats(slow, quick), isFalse);
   });
 
+  test('crans de stats dans les dégâts : (4 + n) / 4, ou 4 / (4 − n)', () {
+    // Attaque +2 (×1,5), défense adverse −1 (×0,8) : ⌊20 × 1,2 × 180/80 ×
+    // 1,6 × 0,5 × 1,3⌋ + 1 = 57, vérifié par un port Python.
+    final attacker = _fighter(
+      PokeType.fire,
+      _fast(PokeType.fire, 20, 20, 5),
+      <Move>[_charged(PokeType.fire, 90, 50)],
+      atk: 120,
+    );
+    final defender = _fighter(
+      PokeType.grass,
+      _fast(PokeType.grass, 5, 5, 1),
+      <Move>[_charged(PokeType.grass, 90, 50)],
+      def: 100,
+    );
+    expect(
+      pvpDamage(
+        attacker.fast,
+        attacker,
+        defender,
+        attackStage: 2,
+        defenseStage: -1,
+      ),
+      57,
+    );
+    expect(statStageMultiplier(0), 1);
+    expect(statStageMultiplier(1), 1.25);
+    expect(statStageMultiplier(4), 2);
+    expect(statStageMultiplier(-2), closeTo(4 / 6, 1e-12));
+    expect(statStageMultiplier(-4), 0.5);
+  });
+
+  group('changements de stats des attaques chargées', () {
+    // Issues et notes vérifiées par un port Python indépendant du duel.
+    final fast = _fast(PokeType.normal, 5, 8, 2);
+    Fighter withEffect(List<StatChange> effects) => _fighter(
+          PokeType.normal,
+          fast,
+          <Move>[
+            Move(
+              id: 'C_FX_${effects.length}_${effects.isEmpty ? 0 : effects.first.attack}',
+              nameFr: 'Chargée',
+              type: PokeType.normal,
+              isFast: false,
+              power: 70,
+              energy: 40,
+              effects: effects,
+            ),
+          ],
+        );
+    final plain = withEffect(const <StatChange>[]);
+
+    test('ton attaque +1 à chaque lancer : gagne le miroir à 2 boucliers', () {
+      final buff = withEffect(const <StatChange>[
+        StatChange(target: StatTarget.self, attack: 1),
+      ]);
+      expect(duelResult(buff, plain, shields: 0).outcome, DuelOutcome.draw);
+      final r = duelResult(buff, plain, shields: 2);
+      expect(r.outcome, DuelOutcome.win);
+      expect(r.rating, 610);
+    });
+
+    test('défense adverse −1 : même effet ici', () {
+      final debuff = withEffect(const <StatChange>[
+        StatChange(target: StatTarget.opponent, defense: -1),
+      ]);
+      final r = duelResult(debuff, plain, shields: 2);
+      expect(r.outcome, DuelOutcome.win);
+      expect(r.rating, 610);
+    });
+
+    test('ton attaque et ta défense −1 (comme Close Combat) : perd le miroir',
+        () {
+      final selfDebuff = withEffect(const <StatChange>[
+        StatChange(target: StatTarget.self, attack: -1, defense: -1),
+      ]);
+      expect(
+        <int>[
+          for (final s in <int>[0, 1, 2])
+            duelResult(selfDebuff, plain, shields: s).rating,
+        ],
+        <int>[463, 323, 313],
+      );
+      expect(beats(plain, selfDebuff), isTrue);
+    });
+
+    test('effet aléatoire : ignoré, comme dans les simulations de PvPoke', () {
+      final lucky = withEffect(const <StatChange>[
+        StatChange(target: StatTarget.self, attack: 1, chance: 0.5),
+      ]);
+      for (final s in <int>[0, 1, 2]) {
+        expect(duelResult(lucky, plain, shields: s).outcome, DuelOutcome.draw);
+      }
+    });
+  });
+
   test('note du duel de 0 à 1000 selon les PV restants (comme PvPoke)', () {
     // Valeurs vérifiées par un port Python indépendant du duel.
     final charged = <Move>[_charged(PokeType.normal, 100, 50)];

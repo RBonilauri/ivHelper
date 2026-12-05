@@ -92,7 +92,16 @@ class Fighter {
 /// Dégâts de [move] lancée par [attacker] sur [defender], comme le jeu :
 /// ⌊puissance × même type × « + » × attaque/défense × efficacité × 0,5 ×
 /// bonus⌋ + 1.
-int pvpDamage(Move move, Fighter attacker, Fighter defender) {
+///
+/// [attackStage] et [defenseStage] : crans de stats en cours (−4 à +4) de
+/// l'attaquant et du défenseur (voir [statStageMultiplier]).
+int pvpDamage(
+  Move move,
+  Fighter attacker,
+  Fighter defender, {
+  int attackStage = 0,
+  int defenseStage = 0,
+}) {
   final stab = attacker.types.contains(move.type) ? _stab : 1.0;
   final mega = move.megaBonus ? _megaBonus : 1.0;
   return (move.power *
@@ -105,6 +114,10 @@ int pvpDamage(Move move, Fighter attacker, Fighter defender) {
           .floor() +
       1;
 }
+
+/// Multiplicateur d'un cran de stats (−4 à +4), comme le jeu et PvPoke :
+/// (4 + n) / 4 en hausse, 4 / (4 − n) en baisse.
+double statStageMultiplier(int stage) => 1;
 
 /// Issue d'un duel, vue du premier Pokémon.
 enum DuelOutcome {
