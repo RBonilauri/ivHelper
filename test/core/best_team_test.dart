@@ -5,6 +5,7 @@ import 'package:ivhelper/core/duel.dart';
 import 'package:ivhelper/core/meta.dart';
 import 'package:ivhelper/core/moves.dart';
 import 'package:ivhelper/core/poke_type.dart';
+import 'package:ivhelper/core/roles.dart';
 import 'package:ivhelper/core/species_repository.dart';
 import 'package:ivhelper/core/stats.dart';
 
@@ -201,6 +202,50 @@ void main() {
     expect(teams[abe].coverage, teams[abc].coverage);
     expect(abc, lessThan(abe));
     expect(teams[abc].sharedWeaknesses, isEmpty);
+  });
+
+  test('rôles : ouvreur, relais et finisseur placés, et comptés dans la note',
+      () {
+    TeamCandidate withRoles(
+      String id,
+      String species,
+      PokeType type,
+      List<num> roles,
+    ) =>
+        TeamCandidate(
+          id: id,
+          species: species,
+          shadow: false,
+          types: <PokeType>[type],
+          moveTypes: <PokeType>[type],
+          metaScore: 80,
+          ivRank: 1,
+          roles: RoleScores.fromJson(roles),
+        );
+    List<String> ids(TeamProposal t) =>
+        <String>[for (final m in t.members) m.id];
+    final teams = bestTeams(
+      <TeamCandidate>[
+        // Même couverture et même force ; a et e ne diffèrent que par leurs
+        // rôles (e : mauvais partout).
+        withRoles('a', 'Aligatueur', PokeType.water, <num>[50, 95, 60, 0, 0, 0]),
+        withRoles('b', 'Simiabraz', PokeType.fire, <num>[92, 40, 50, 0, 0, 0]),
+        withRoles('c', 'Élekable', PokeType.electric, <num>[40, 50, 90, 0, 0, 0]),
+        withRoles('e', 'Tortank', PokeType.water, <num>[10, 10, 10, 0, 0, 0]),
+      ],
+      _meta,
+      count: 10,
+    );
+    final abc = teams.firstWhere((t) => ids(t).join() == 'abc');
+    final bce = teams.firstWhere((t) => ids(t).join() == 'bce');
+    expect(abc.coverage, bce.coverage);
+    expect(teams.indexOf(abc), lessThan(teams.indexOf(bce)));
+    // b ouvreur, c relais, a finisseur.
+    expect(
+      <String>[for (final m in abc.positions) m.id],
+      <String>['b', 'c', 'a'],
+    );
+    expect(abc.roles.fit, closeTo((92 + 90 + 95) / 300, 1e-9));
   });
 
   test('une équipe forte qui couvre moins passe devant une faible qui couvre '

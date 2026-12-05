@@ -176,6 +176,7 @@ Map<String, Object?> _entry(
   String fast,
   String charged, {
   bool shadow = false,
+  List<num>? roles,
 }) =>
     <String, Object?>{
       'rank': rank,
@@ -190,6 +191,7 @@ Map<String, Object?> _entry(
       ],
       'bestMatchups': <String>['Tortank', 'Ronflex'],
       'worstMatchups': <String>['Altaria'],
+      if (roles != null) 'roles': roles,
     };
 
 final String _metaJson = jsonEncode(<String, Object?>{
@@ -197,7 +199,12 @@ final String _metaJson = jsonEncode(<String, Object?>{
   'source': 'PvPoke',
   'leagues': <String, Object?>{
     'great': <Object?>[
-      _entry(3, 'INCINERATE', 'BRAVE_BIRD'),
+      _entry(
+        3,
+        'INCINERATE',
+        'BRAVE_BIRD',
+        roles: <num>[87.7, 86.6, 91, 94.6, 85.1, 94],
+      ),
       _entry(7, 'INCINERATE', 'BRAVE_BIRD', shadow: true),
     ],
     'ultra': <Object?>[_entry(12, 'EMBER', 'FLAMETHROWER')],
@@ -609,6 +616,40 @@ void main() {
     final (collection, meta) = await _setUp(tester);
     await _pump(tester, 'Grolem', collection, meta);
     expect(find.byKey(const ValueKey<String>('cups-none')), findsOneWidget);
+  });
+
+  testWidgets('rôles de la ligue choisie, les deux meilleurs en avant',
+      (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, 'Flambusard', collection, meta);
+    expect(find.byKey(const ValueKey<String>('pokemon-roles')), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey<String>('role-score-lead')))
+          .data,
+      '87,7',
+    );
+    expect(find.byKey(const ValueKey<String>('role-best-charger')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('role-best-consistency')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('role-best-lead')), findsNothing);
+    // Ligue où il n'est pas classé : pas de rôles.
+    await tester.tap(find.byKey(const ValueKey<String>('moves-league-master')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('roles-none')), findsOneWidget);
+  });
+
+  testWidgets('attaques : catégories, et détail au toucher', (tester) async {
+    final (collection, meta) = await _setUp(tester);
+    await _pump(tester, 'Flambusard', collection, meta);
+    expect(
+      find.byKey(const ValueKey<String>('move-tags-FLAMETHROWER')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('move-FLAMETHROWER')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('move-detail')), findsOneWidget);
   });
 
   testWidgets('défense et matchs, en jaune ceux que je possède',

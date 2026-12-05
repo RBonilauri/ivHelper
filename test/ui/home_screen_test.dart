@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/app.dart';
 import 'package:ivhelper/core/moves.dart';
 import 'package:ivhelper/core/poke_type.dart';
+import 'package:ivhelper/core/roles.dart';
 import 'package:ivhelper/core/species_repository.dart';
 import 'package:ivhelper/core/stats.dart';
 import 'package:ivhelper/settings/settings_controller.dart';
@@ -924,6 +925,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pires adversaires'), findsOneWidget);
     expect(find.text('Altaria'), findsOneWidget);
+  });
+
+  testWidgets('rôles : sur la fiche de collection et la fiche méta, détail au '
+      'toucher', (tester) async {
+    await _pumpApp(
+      tester,
+      meta: fakeMetaJson(roles: <num>[87.7, 86.6, 91, 94.6, 85.1, 94]),
+    );
+    await tester.enterText(find.byType(TextField).first, 'Flambusard');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Enregistrer dans la collection'));
+    await tester.tap(find.text('Enregistrer dans la collection'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Flambusard').first);
+    await tester.pumpAndSettle();
+    // Ses deux meilleurs rôles en Super (ligue du tag).
+    expect(find.byKey(const ValueKey<String>('role-charger')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('role-consistency')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('role-lead')), findsNothing);
+
+    final button = find.text('Voir la fiche méta (Super)');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const ValueKey<String>('role-charger'));
+    expect(chip, findsOneWidget);
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('role-detail')), findsOneWidget);
+    expect(find.text('Rôles en Super'), findsOneWidget);
+    for (final r in PokemonRole.values) {
+      expect(
+        find.byKey(ValueKey<String>('role-row-${r.key}')),
+        findsOneWidget,
+      );
+      expect(find.text(r.explanation), findsOneWidget);
+    }
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey<String>('role-score-charger')))
+          .data,
+      '94,6',
+    );
   });
 
   testWidgets('collection : Top 1 du rang d\'IV et filtre de rang de ligue',

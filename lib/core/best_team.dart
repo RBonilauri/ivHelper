@@ -6,6 +6,7 @@ import 'meta.dart';
 import 'moves.dart';
 import 'moveset.dart';
 import 'poke_type.dart';
+import 'roles.dart';
 import 'species_repository.dart';
 import 'stats.dart';
 
@@ -25,11 +26,15 @@ class TeamCandidate {
     this.beats = const <String>[],
     this.losesTo = const <String>[],
     this.fighter,
+    this.roles,
   });
 
   /// Prêt pour un duel estimé (IV, niveau, attaques connues), ou `null` :
   /// on se rabat alors sur les types.
   final Fighter? fighter;
+
+  /// Notes PvPoke de ses rôles dans la ligue, ou `null` hors méta.
+  final RoleScores? roles;
 
   /// Identifiant de l'entrée de collection.
   final String id;
@@ -82,7 +87,14 @@ class TeamProposal {
     this.doubled = 0,
     this.margin = 0,
     this.sharedWeaknesses = const <PokeType>[],
+    this.roles = const RoleAssignment(lead: 0, switcher: 1, closer: 2, fit: 0),
   });
+
+  /// Répartition des membres en ouvreur, relais et finisseur.
+  final RoleAssignment roles;
+
+  /// Membres dans l'ordre du combat : ouvreur, relais, finisseur.
+  List<TeamCandidate> get positions => members;
 
   /// Marge moyenne, de 0 à 1 : pour chaque adversaire (pondéré), la note du
   /// meilleur duel d'un membre (note PvPoke / 1000) ; sans duel possible, 1
