@@ -272,6 +272,11 @@ def build(src, top, known_species):
                 "bestMatchups": [names[m["opponent"]][0] for m in e.get("matchups", []) if m["opponent"] in names],
                 "worstMatchups": [names[m["opponent"]][0] for m in e.get("counters", []) if m["opponent"] in names],
             })
+            scores = e.get("scores")
+            if isinstance(scores, list) and len(scores) == 6:
+                # Rôles PvPoke : ouvreur, finisseur, relais, chargeur,
+                # attaquant, régularité (0 à 100).
+                entries[-1]["roles"] = scores
         return entries
 
     leagues = {}

@@ -78,14 +78,25 @@ class RoleScores {
 
   /// Notes lues dans `meta.json` (six nombres), ou `null` si absentes ou
   /// incomplètes.
-  static RoleScores? fromJson(Object? raw) => null;
+  static RoleScores? fromJson(Object? raw) {
+    if (raw is! List || raw.length != PokemonRole.values.length) return null;
+    if (raw.any((v) => v is! num)) return null;
+    return RoleScores(<double>[for (final v in raw) (v as num).toDouble()]);
+  }
 
   /// Note pour [role].
-  double of(PokemonRole role) => 0;
+  double of(PokemonRole role) => values[role.index];
 
   /// Les [count] meilleurs rôles, du mieux noté au moins bien noté
   /// (égalité : ordre de [PokemonRole]).
-  List<PokemonRole> best({int count = 2}) => const <PokemonRole>[];
+  List<PokemonRole> best({int count = 2}) {
+    final sorted = List<PokemonRole>.of(PokemonRole.values)
+      ..sort((a, b) {
+        final byScore = of(b).compareTo(of(a));
+        return byScore != 0 ? byScore : a.index.compareTo(b.index);
+      });
+    return sorted.take(count).toList();
+  }
 }
 
 /// Répartition de trois Pokémon en ouvreur, relais et finisseur.
@@ -122,5 +133,31 @@ class RoleAssignment {
 /// Meilleure répartition des trois [members] en ouvreur, relais et
 /// finisseur : celle qui maximise la somme des notes de ces rôles (un membre
 /// sans note compte 0). Égalité : l'ordre des membres.
-RoleAssignment assignRoles(List<RoleScores?> members) =>
-    const RoleAssignment(lead: 0, switcher: 1, closer: 2, fit: 0);
+RoleAssignment assignRoles(List<RoleScores?> members) {
+  double score(int i, PokemonRole role) => members[i]?.of(role) ?? 0;
+  const orders = <List<int>>[
+    <int>[0, 1, 2],
+    <int>[0, 2, 1],
+    <int>[1, 0, 2],
+    <int>[1, 2, 0],
+    <int>[2, 0, 1],
+    <int>[2, 1, 0],
+  ];
+  var best = orders.first;
+  var bestSum = double.negativeInfinity;
+  for (final o in orders) {
+    final sum = score(o[0], PokemonRole.lead) +
+        score(o[1], PokemonRole.switcher) +
+        score(o[2], PokemonRole.closer);
+    if (sum > bestSum) {
+      best = o;
+      bestSum = sum;
+    }
+  }
+  return RoleAssignment(
+    lead: best[0],
+    switcher: best[1],
+    closer: best[2],
+    fit: bestSum / 300,
+  );
+}
