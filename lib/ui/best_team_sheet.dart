@@ -5,6 +5,7 @@ import '../core/collection.dart';
 import '../core/duel.dart';
 import '../core/meta.dart';
 import '../core/moves.dart';
+import '../core/roles.dart';
 import '../core/species_repository.dart';
 import '../state/meta_controller.dart';
 import 'format.dart';
@@ -316,13 +317,16 @@ class _Message extends StatelessWidget {
 
 /// Comment les équipes sont classées, dans le « i » du titre.
 const String bestTeamRanking =
-    'Note de chaque équipe : 45 % pour la couverture du top 50 ou 100 (au '
+    'Note de chaque équipe : 40 % pour la couverture du top 50 ou 100 (au '
     'moins un membre bat l\'adversaire, le haut de la méta compte '
     'davantage), 15 % pour la marge (note du meilleur duel contre chaque '
     'adversaire, de 0 à 1000 comme PvPoke : gagner largement vaut mieux que '
-    'de justesse), 30 % pour la force de ses membres (note PvPoke, 0 hors '
-    'méta) et 10 % pour la solidité (adversaires battus par au moins deux '
-    'membres). Jusqu\'à 10 % de moins si deux membres sont faibles au même '
+    'de justesse), 20 % pour la force de ses membres (note PvPoke, 0 hors '
+    'méta), 15 % pour les rôles (chaque équipe est placée en ouvreur, relais '
+    'et finisseur, au mieux selon les notes PvPoke de ces rôles, et '
+    'l\'appli les met dans cet ordre) et 10 % pour la solidité (adversaires '
+    'battus par au moins deux membres). Jusqu\'à 10 % de moins si deux '
+    'membres sont faibles au même '
     'type, selon la présence de ce type dans les attaques adverses. Duels '
     'estimés avec tes attaques enregistrées, sinon celles de la méta, sinon '
     'ses attaques les plus probables.';
@@ -384,8 +388,13 @@ class _ProposalCard extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            for (final m in p.members)
-              _MemberLine(member: m, imposed: imposed.contains(m.key)),
+            for (var i = 0; i < p.positions.length; i++)
+              _MemberLine(
+                member: p.positions[i],
+                imposed: imposed.contains(p.positions[i].key),
+                role: PokemonRole.positions[i],
+                roleKey: 'best-role-$index-$i',
+              ),
             if (threats.isNotEmpty) ...<Widget>[
               const SizedBox(height: 6),
               Text(
@@ -409,9 +418,20 @@ class _ProposalCard extends StatelessWidget {
 }
 
 class _MemberLine extends StatelessWidget {
-  const _MemberLine({required this.member, this.imposed = false});
+  const _MemberLine({
+    required this.member,
+    required this.role,
+    required this.roleKey,
+    this.imposed = false,
+  });
 
   final TeamCandidate member;
+
+  /// Place dans l'équipe : ouvreur, relais ou finisseur.
+  final PokemonRole role;
+
+  /// Clé du libellé de la place.
+  final String roleKey;
 
   /// Vrai si ce Pokémon est imposé.
   final bool imposed;
@@ -440,10 +460,23 @@ class _MemberLine extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: Text(
-              _displayName(m),
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(fontWeight: FontWeight.w600),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  role.label,
+                  key: ValueKey<String>(roleKey),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                Text(
+                  _displayName(m),
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ],
             ),
           ),
           Text(

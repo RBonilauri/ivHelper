@@ -82,4 +82,19 @@ void main() {
       );
     }
   });
+
+  test('rôles PvPoke : six notes de 0 à 100 pour les premiers', () async {
+    final data = MetaSnapshot.fromJson(
+      await rootBundle.loadString('assets/meta.json'),
+    );
+    final great = data.leagues[MetaLeague.great]!;
+    final withRoles = great.where((e) => e.roles != null).toList();
+    expect(withRoles.length, greaterThan(great.length * 0.9));
+    for (final e in withRoles) {
+      expect(e.roles!.values, hasLength(6));
+      for (final v in e.roles!.values) {
+        expect(v, inInclusiveRange(0, 100));
+      }
+    }
+  });
 }

@@ -9,6 +9,7 @@ import '../core/species_repository.dart';
 import '../state/meta_controller.dart';
 import 'format.dart';
 import 'move_line.dart';
+import 'role_chips.dart';
 import 'pokemon_sprite.dart';
 import 'search_field.dart';
 import 'type_badge.dart';
@@ -688,6 +689,10 @@ class MetaDetailScreen extends StatelessWidget {
                 ),
               ],
             ),
+            if (entry.roles case final r?) ...<Widget>[
+              const SizedBox(height: 10),
+              RoleChips(roles: r, boardLabel: boardLabel ?? league.label),
+            ],
             const SizedBox(height: 20),
             Row(
               children: <Widget>[

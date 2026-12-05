@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/duel.dart';
 import '../core/energy_count.dart';
+import '../core/move_roles.dart';
 import '../core/moves.dart';
 import '../core/poke_type.dart';
 import 'format.dart';
+import 'move_detail_sheet.dart';
 import 'move_label.dart';
 import 'type_badge.dart';
 
@@ -35,7 +37,11 @@ class MoveLine extends StatelessWidget {
     this.bold = false,
     this.types,
     this.fast,
+    this.showDetail = true,
   });
+
+  /// Vrai pour ouvrir le détail de l'attaque au toucher ([showMoveDetail]).
+  final bool showDetail;
 
   /// Attaque immédiate du Pokémon : pour une chargée, affiche les compteurs
   /// d'énergie (`energy-count-<id>`, « 5 · 4 · 5 »).
@@ -55,6 +61,22 @@ class MoveLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final line = _line(context);
+    if (!showDetail) return line;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => showMoveDetail(
+        context,
+        move: move,
+        label: label,
+        types: types,
+        fast: move.isFast ? null : fast,
+      ),
+      child: line,
+    );
+  }
+
+  Widget _line(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -91,6 +113,18 @@ class MoveLine extends StatelessWidget {
                 ..._damage(theme, moveDamage(move, t)),
             ],
           ),
+          if (types case final t?)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 36),
+              child: Text(
+                <String>[for (final tag in moveTags(move, t)) tag.label]
+                    .join(' · '),
+                key: ValueKey<String>('move-tags-${move.id}'),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           if (_counts() case final counts?)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 36, top: 2),

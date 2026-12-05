@@ -13,6 +13,7 @@ String fakeMetaJson({
   List<Object?> megaMaster = const <Object?>[],
   List<Object?> megaGreat = const <Object?>[],
   List<Object?>? cups,
+  List<num>? roles,
 }) =>
     jsonEncode(<String, Object?>{
       'updated': updated,
@@ -40,6 +41,7 @@ String fakeMetaJson({
             ],
             'bestMatchups': best,
             'worstMatchups': <String>['Altaria'],
+            if (roles != null) 'roles': roles,
           },
           if (withAltaria)
             <String, Object?>{

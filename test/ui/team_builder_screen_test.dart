@@ -134,6 +134,16 @@ void main() {
     );
     expect(find.byKey(const ValueKey<String>('info-best-ranking')),
         findsOneWidget);
+    // Chaque membre a sa place : ouvreur, relais, finisseur.
+    expect(
+      <String?>[
+        for (var i = 0; i < 3; i++)
+          tester
+              .widget<Text>(find.byKey(ValueKey<String>('best-role-0-$i')))
+              .data,
+      ],
+      <String>['Ouvreur', 'Relais', 'Finisseur'],
+    );
     // Top 50 par défaut, top 100 au choix (la méta de test n'en a que 3).
     expect(
       tester

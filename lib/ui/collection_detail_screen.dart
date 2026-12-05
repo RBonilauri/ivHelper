@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/collection.dart';
 import '../core/meta.dart';
+import '../core/roles.dart';
 import '../core/moves.dart';
 import '../state/collection_controller.dart';
 import 'collection_widgets.dart';
 import 'format.dart';
+import 'role_chips.dart';
 import 'meta_screen.dart';
 import 'move_label.dart';
 import 'move_line.dart';
@@ -106,6 +108,7 @@ class CollectionDetailScreen extends StatelessWidget {
           onFavorite: () => collection.toggleFavorite(row.entry.id),
           meta: _metaButton(context, row.entry),
           metaRank: _metaRank(row.entry),
+          roles: _roles(row.entry),
           onPokemon: switch (metaLink?.actions.openPokemon) {
             final open? => () => open(context, row.species.nameFr),
             null => null,
@@ -142,6 +145,16 @@ class CollectionDetailScreen extends StatelessWidget {
       icon: const Icon(Icons.insights),
       label: Text(label),
     );
+  }
+
+  /// Rôles PvPoke dans la ligue du tag, et le nom de la ligue ; `null` sans
+  /// méta ou hors classement.
+  (RoleScores, String)? _roles(CollectionEntry entry) {
+    final link = metaLink;
+    final league = MetaLeague.fromKey(entry.league.key);
+    if (link == null || league == null) return null;
+    final roles = link.entryFor(entry, league)?.roles;
+    return roles == null ? null : (roles, league.label);
   }
 
   /// Rang méta à mettre en évidence : (texte, classé ?) ; `null` sans lien.
@@ -194,9 +207,13 @@ class _Detail extends StatelessWidget {
     this.onPokemon,
     this.meta,
     this.metaRank,
+    this.roles,
   });
 
   final CollectionRow row;
+
+  /// Rôles PvPoke dans la ligue du tag (notes, ligue), ou `null`.
+  final (RoleScores, String)? roles;
 
   /// Attaques de la méta pour cette espèce, cette ligue et cet état obscur.
   final Set<String> metaIds;
@@ -318,6 +335,10 @@ class _Detail extends StatelessWidget {
                     if (metaRank != null) ...<Widget>[
                       const SizedBox(height: 10),
                       _MetaRankBanner(text: metaRank!.$1, ranked: metaRank!.$2),
+                    ],
+                    if (roles case (final r, final label)) ...<Widget>[
+                      const SizedBox(height: 8),
+                      RoleChips(roles: r, boardLabel: label),
                     ],
                     if (e.megaForms.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 8),

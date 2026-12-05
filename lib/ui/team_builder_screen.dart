@@ -6,6 +6,7 @@ import '../core/best_team.dart';
 import '../core/collection.dart';
 import '../core/duel.dart';
 import '../core/meta.dart';
+import '../core/roles.dart';
 import '../core/moves.dart';
 import '../core/poke_type.dart';
 import '../core/species_repository.dart';
@@ -22,6 +23,7 @@ import 'best_team_sheet.dart';
 import 'search_field.dart';
 import 'type_badge.dart';
 import 'info_button.dart';
+import 'role_chips.dart';
 
 const Color _good = Color(0xFF2EAD74);
 const Color _bad = Color(0xFFE5484D);
@@ -101,6 +103,7 @@ class TeamBuilderScreen extends StatelessWidget {
                   collection: collection,
                   index: i,
                   openPokemon: openPokemon,
+                  meta: meta,
                 ),
                 const SizedBox(height: 12),
               ],
@@ -136,8 +139,9 @@ class TeamBuilderScreen extends StatelessWidget {
     for (var i = 0; i < TeamController.size; i++) {
       team.setSpecies(i, null);
     }
-    for (var i = 0; i < pick.members.length; i++) {
-      final row = collection.rowOf(pick.members[i].id);
+    // Dans l'ordre du combat : ouvreur, relais, finisseur.
+    for (var i = 0; i < pick.positions.length; i++) {
+      final row = collection.rowOf(pick.positions[i].id);
       if (row == null) continue;
       final e = row.entry;
       team.importFromCollection(
@@ -160,11 +164,37 @@ class _SlotCard extends StatelessWidget {
     required this.collection,
     required this.index,
     this.openPokemon,
+    this.meta,
   });
 
   final TeamController team;
   final CollectionController collection;
   final int index;
+
+  /// Méta PvPoke, pour les rôles du Pokémon (ou `null`).
+  final MetaController? meta;
+
+  /// Rôles du Pokémon de l'emplacement dans la ligue de son tag s'il vient de
+  /// la collection, sinon en Super ; `null` hors méta.
+  (RoleScores, String)? _roles() {
+    final species = team.slots[index].species;
+    final data = meta?.data;
+    if (species == null || data == null) return null;
+    final id = team.slots[index].collectionId;
+    final row = id == null ? null : collection.rowOf(id);
+    final league = row == null
+        ? MetaLeague.great
+        : MetaLeague.fromKey(row.entry.league.key);
+    if (league == null) return null;
+    final roles = data
+        .entryFor(
+          species.nameFr,
+          league,
+          shadow: row?.entry.shadow == ShadowState.shadow,
+        )
+        ?.roles;
+    return roles == null ? null : (roles, league.label);
+  }
 
   /// Ouvre la fiche Pokémon, ou `null` (bouton absent).
   final OpenPokemon? openPokemon;
@@ -211,6 +241,18 @@ class _SlotCard extends StatelessWidget {
                 ],
               ],
             ),
+            if (meta case final m?)
+              ListenableBuilder(
+                listenable: m,
+                builder: (context, _) => switch (_roles()) {
+                  (final r, final label) => Padding(
+                      key: ValueKey<String>('slot-roles-$index'),
+                      padding: const EdgeInsets.only(top: 6),
+                      child: RoleChips(roles: r, boardLabel: label),
+                    ),
+                  null => const SizedBox.shrink(),
+                },
+              ),
             const SizedBox(height: 8),
             _SpeciesField(
               key: ValueKey<String>('species-$index-${species?.nameFr}'),

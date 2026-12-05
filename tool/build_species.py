@@ -580,6 +580,9 @@ def main(gamemaster, species_csv, moves_csv, move_names_csv, out_species, out_mo
         if m.get("isMegaMove"):
             # Attaque « + » : ×1,3 quand un super-méga la lance (PvPoke).
             moves[m["moveId"]]["megaBonus"] = True
+        if m.get("archetype"):
+            # Catégorie PvPoke (« Nuke », « Spam/Bait »…), traduite dans l'appli.
+            moves[m["moveId"]]["archetype"] = m["archetype"]
     # Méga juste après les formes de leur numéro (ordre stable).
     result.sort(key=lambda s: (s["dex"], "mega" in s))
     for s in result:

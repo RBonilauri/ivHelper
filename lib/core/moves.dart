@@ -57,7 +57,11 @@ class Move {
     this.energyGain = 0,
     this.turns = 1,
     this.megaBonus = false,
+    this.archetype,
   });
+
+  /// Catégorie PvPoke en anglais (« Nuke », « Spam/Bait »…), ou `null`.
+  final String? archetype;
 
   /// Attaque « + » d'un super-méga (Rafale Psy +…) : dégâts ×1,3 (règle de
   /// PvPoke).
@@ -121,6 +125,7 @@ class MoveBook {
           energyGain: (raw['energyGain'] as num?)?.toInt() ?? 0,
           turns: (raw['turns'] as num?)?.toInt() ?? 1,
           megaBonus: raw['megaBonus'] == true,
+          archetype: raw['archetype'] as String?,
           effects: <StatChange>[
             for (final e in (raw['effects'] as List<dynamic>?) ?? <dynamic>[])
               _statChange(e as Map<String, dynamic>),
