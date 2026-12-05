@@ -153,6 +153,10 @@ void main() {
           .selected,
       isTrue,
     );
+    for (final t in tester.widgetList<Text>(find.byType(Text))) {
+      // ignore: avoid_print
+      print('DEBUG ${t.data}');
+    }
     expect(find.text('Couvre 100 % du top 3'), findsOneWidget);
 
     // En Hyper, rien n'est tagué.
