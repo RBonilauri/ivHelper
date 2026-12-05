@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/duel.dart';
-import '../core/energy_count.dart';
 import '../core/move_roles.dart';
 import '../core/moves.dart';
 import '../core/poke_type.dart';
@@ -38,13 +37,18 @@ class MoveLine extends StatelessWidget {
     this.types,
     this.fast,
     this.showDetail = true,
+    this.fastOptions = const <Move>[],
   });
+
+  /// Toutes les immédiates du Pokémon : le détail d'une chargée donne les
+  /// compteurs d'énergie avec chacune ([fast] en tête).
+  final List<Move> fastOptions;
 
   /// Vrai pour ouvrir le détail de l'attaque au toucher ([showMoveDetail]).
   final bool showDetail;
 
-  /// Attaque immédiate du Pokémon : pour une chargée, affiche les compteurs
-  /// d'énergie (`energy-count-<id>`, « 5 · 4 · 5 »).
+  /// Attaque immédiate du Pokémon : pour une chargée, son détail donne les
+  /// compteurs d'énergie avec elle (« 5 · 4 · 5 »).
   final Move? fast;
 
   /// Types du Pokémon qui lance l'attaque, ou `null` pour la puissance seule.
@@ -71,6 +75,7 @@ class MoveLine extends StatelessWidget {
         label: label,
         types: types,
         fast: move.isFast ? null : fast,
+        fastOptions: move.isFast ? const <Move>[] : fastOptions,
       ),
       child: line,
     );
@@ -125,27 +130,6 @@ class MoveLine extends StatelessWidget {
                 ),
               ),
             ),
-          if (_counts() case final counts?)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 36, top: 2),
-              child: Row(
-                children: <Widget>[
-                  Icon(
-                    Icons.bolt,
-                    size: 14,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 2),
-                  Text(
-                    counts,
-                    key: ValueKey<String>('energy-count-${move.id}'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           for (final change in move.effects)
             for (final text in effectLabels(change))
               Padding(
@@ -155,14 +139,6 @@ class MoveLine extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  /// Compteurs d'énergie de [fast] vers cette chargée, ou `null`.
-  String? _counts() {
-    final f = fast;
-    if (f == null) return null;
-    final counts = energyCounts(f, move);
-    return counts.isEmpty ? null : formatEnergyCounts(counts);
   }
 
   /// « → 78 » quand les dégâts diffèrent de la puissance, sinon rien.

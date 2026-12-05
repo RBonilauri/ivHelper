@@ -37,11 +37,72 @@ class RoleChips extends StatelessWidget {
               label: Text('${r.label} · ${formatScore(roles.of(r))}'),
               tooltip: 'Rôles en $boardLabel',
               visualDensity: VisualDensity.compact,
-              onPressed: () => showRoleDetail(context, roles, boardLabel),
+              onPressed: () => showRoleInfo(
+                context,
+                r,
+                score: roles.of(r),
+                boardLabel: boardLabel,
+                all: roles,
+              ),
             ),
         ],
       );
 }
+
+/// Explique [role] dans une fenêtre (`role-info`), avec sa note [score]
+/// dans [boardLabel] si connue ; avec [all], un bouton `role-info-all`
+/// ouvre les six rôles.
+Future<void> showRoleInfo(
+  BuildContext context,
+  PokemonRole role, {
+  double? score,
+  String? boardLabel,
+  RoleScores? all,
+}) =>
+    showDialog<void>(
+      context: context,
+      builder: (dialog) {
+        final theme = Theme.of(dialog);
+        return AlertDialog(
+          key: const ValueKey<String>('role-info'),
+          icon: Icon(roleIcons[role]),
+          title: Text(role.label),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(role.explanation),
+              if (score != null) ...<Widget>[
+                const SizedBox(height: 12),
+                Text(
+                  boardLabel == null
+                      ? 'Note PvPoke : ${formatScore(score)}'
+                      : 'Note PvPoke en $boardLabel : ${formatScore(score)}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: <Widget>[
+            if (all != null)
+              TextButton(
+                key: const ValueKey<String>('role-info-all'),
+                onPressed: () {
+                  Navigator.of(dialog).pop();
+                  showRoleDetail(context, all, boardLabel ?? '');
+                },
+                child: const Text('Voir les 6 rôles'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        );
+      },
+    );
 
 /// Ouvre le détail des six rôles de [roles] dans [boardLabel].
 Future<void> showRoleDetail(
@@ -68,20 +129,29 @@ Future<void> showRoleDetail(
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
-            RoleBars(roles: roles, explain: true),
+            RoleBars(roles: roles, explain: true, boardLabel: boardLabel),
           ],
         ),
       ),
     );
 
 /// Les six rôles en barres, les deux meilleurs en gras (`role-best-<clé>`),
-/// avec leur explication si [explain].
+/// avec leur explication si [explain] ; une ligne touchée explique son rôle
+/// ([showRoleInfo]).
 class RoleBars extends StatelessWidget {
   /// Crée les barres de [roles].
-  const RoleBars({required this.roles, super.key, this.explain = false});
+  const RoleBars({
+    required this.roles,
+    super.key,
+    this.explain = false,
+    this.boardLabel,
+  });
 
   /// Notes PvPoke.
   final RoleScores roles;
+
+  /// Ligue ou coupe des notes, pour l'explication.
+  final String? boardLabel;
 
   /// Vrai pour écrire l'explication de chaque rôle sous sa barre.
   final bool explain;
@@ -94,8 +164,16 @@ class RoleBars extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         for (final r in PokemonRole.values)
-          Padding(
+          InkWell(
             key: ValueKey<String>('role-row-${r.key}'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => showRoleInfo(
+              context,
+              r,
+              score: roles.of(r),
+              boardLabel: boardLabel,
+            ),
+            child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,6 +223,7 @@ class RoleBars extends StatelessWidget {
                     child: Text(r.explanation, style: theme.textTheme.bodySmall),
                   ),
               ],
+            ),
             ),
           ),
       ],

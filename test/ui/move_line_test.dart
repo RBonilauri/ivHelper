@@ -76,7 +76,8 @@ void main() {
         .widget<Text>(find.byKey(ValueKey<String>('move-stat-$key')))
         .data!;
     expect(find.byKey(const ValueKey<String>('move-detail')), findsOneWidget);
-    expect(stat('energy'), '40 énergie · 2 barres');
+    expect(stat('energy'), '40');
+    expect(find.text('Coût en énergie · 2 barres'), findsOneWidget);
     // 65 / 40, sans bonus de même type.
     expect(stat('dpe'), '1,63');
     expect(
@@ -109,8 +110,10 @@ void main() {
     String stat(String key) => tester
         .widget<Text>(find.byKey(ValueKey<String>('move-stat-$key')))
         .data!;
-    expect(stat('energy'), '+9 par attaque · 4,5 par tour');
-    expect(stat('duration'), '2 tours · 1 s');
+    expect(stat('energy'), '+9');
+    expect(stat('ept'), '4,5');
+    expect(stat('duration'), '1 s');
+    expect(find.text('Durée (2 tours)'), findsOneWidget);
     // 3 × 1,2 / 2.
     expect(stat('dpt'), '1,8');
   });

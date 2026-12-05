@@ -706,11 +706,6 @@ class MetaDetailScreen extends StatelessWidget {
                   damageLegend,
                   key: ValueKey<String>('info-damage'),
                 ),
-                if ((actions.moves?[entry.fast.id]?.energyGain ?? 0) > 0)
-                  const InfoButton(
-                    energyCountLegend,
-                    key: ValueKey<String>('info-energy-count'),
-                  ),
               ],
             ),
             const SizedBox(height: 4),

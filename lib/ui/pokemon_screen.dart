@@ -202,7 +202,7 @@ class _PokemonScreenState extends State<PokemonScreen> {
                   info: rolesExplanation,
                   child: switch (
                       data?.entryFor(_species.nameFr, board)?.roles) {
-                    final r? => RoleBars(roles: r),
+                    final r? => RoleBars(roles: r, boardLabel: board.label),
                     null => Text(
                         'Pas classé en ${board.label} : pas de rôles. Change de '
                         'ligue avec les puces des attaques.',
@@ -1264,22 +1264,10 @@ class _Moves extends StatefulWidget {
 }
 
 class _MovesState extends State<_Moves> {
-  /// Immédiate choisie pour les compteurs d'énergie ; `null` : celle de la
-  /// méta de la ligue, sinon la plus rentable.
-  String? _fastId;
-
-  @override
-  void didUpdateWidget(_Moves old) {
-    super.didUpdateWidget(old);
-    if (old.board != widget.board || old.species != widget.species) {
-      _fastId = null;
-    }
-  }
-
   Move? _fast() {
     final species = widget.species;
     final moves = widget.moves;
-    for (final id in <String?>[_fastId, widget.entry?.fast.id]) {
+    for (final id in <String?>[widget.entry?.fast.id]) {
       if (id != null && species.fastMoves.contains(id)) {
         if (moves[id] case final m?) return m;
       }
@@ -1296,6 +1284,10 @@ class _MovesState extends State<_Moves> {
     final entry = widget.entry;
     final fast = _fast();
     final counted = fast != null && fast.energyGain > 0 ? fast : null;
+    final fastMoves = <Move>[
+      for (final id in species.fastMoves)
+        if (moves[id] case final m?) m,
+    ];
     final meta = <String>{
       if (entry != null) entry.fast.id,
       if (entry != null)
@@ -1310,24 +1302,25 @@ class _MovesState extends State<_Moves> {
         label: moveLabel(m, species),
         bold: meta.contains(id),
         types: species.types,
-        fast: m.isFast ? null : fast,
+        fast: m.isFast ? null : counted,
+        fastOptions: m.isFast ? const <Move>[] : fastMoves,
       );
-      if (!m.isFast || counted == null) return moveLine;
-      final selected = m.id == counted.id;
-      // L'éclair choisit l'immédiate des compteurs ; la ligne ouvre le détail.
-      return Row(
-        children: <Widget>[
-          IconButton(
-            key: ValueKey<String>('fast-pick-$id'),
-            tooltip: 'Compteurs avec cette attaque',
-            visualDensity: VisualDensity.compact,
-            isSelected: selected,
-            icon: const Icon(Icons.bolt_outlined),
-            selectedIcon: Icon(Icons.bolt, color: theme.colorScheme.primary),
-            onPressed: () => setState(() => _fastId = id),
+      if (!m.isFast) return moveLine;
+      // L'immédiate des compteurs est encadrée, sans décaler les lignes.
+      final framed = m.id == counted?.id;
+      return DecoratedBox(
+        key: framed ? ValueKey<String>('fast-framed-$id') : null,
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: framed ? theme.colorScheme.primary : Colors.transparent,
+            width: 1.5,
           ),
-          Expanded(child: moveLine),
-        ],
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: moveLine,
+        ),
       );
     }
 
@@ -1350,27 +1343,11 @@ class _MovesState extends State<_Moves> {
           ),
         ),
         if (counted != null)
-          Row(
-            children: <Widget>[
-              Icon(
-                Icons.bolt,
-                size: 14,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 2),
-              Expanded(
-                child: Text(
-                  'Compteurs avec ${counted.nameFr} : touche l\'éclair d\'une '
-                  'immédiate pour changer, la ligne pour le détail.',
-                  key: const ValueKey<String>('energy-fast'),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-              const InfoButton(
-                energyCountLegend,
-                key: ValueKey<String>('info-energy-count'),
-              ),
-            ],
+          Text(
+            'Encadrée : l\'immédiate des compteurs d\'énergie. Touche une '
+            'attaque pour son détail.',
+            key: const ValueKey<String>('energy-fast'),
+            style: theme.textTheme.bodySmall,
           ),
         const SizedBox(height: 6),
         Text('Immédiates', style: theme.textTheme.labelMedium),
