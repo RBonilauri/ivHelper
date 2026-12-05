@@ -305,11 +305,11 @@ class RoleFilterRow extends StatelessWidget {
                 showCheckmark: false,
                 visualDensity: VisualDensity.compact,
                 selected: selected.contains(r),
-                onSelected: (on) => onChanged(
-                  on
-                      ? <PokemonRole>{...selected, r}
-                      : <PokemonRole>{...selected}..remove(r),
-                ),
+                onSelected: (on) => onChanged(<PokemonRole>{
+                  for (final x in selected)
+                    if (x != r) x,
+                  if (on) r,
+                }),
               ),
           ],
         ),
