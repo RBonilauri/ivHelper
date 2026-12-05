@@ -5,6 +5,7 @@ import 'package:ivhelper/core/collection.dart';
 import 'package:ivhelper/core/league.dart';
 import 'package:ivhelper/core/moves.dart';
 import 'package:ivhelper/core/poke_type.dart';
+import 'package:ivhelper/core/roles.dart';
 import 'package:ivhelper/core/species_repository.dart';
 import 'package:ivhelper/core/stats.dart';
 import 'package:ivhelper/settings/settings_controller.dart';
@@ -540,82 +541,71 @@ void main() {
     expect(bold('INCINERATE'), isFalse);
   });
 
-  testWidgets('attaques : compteurs d\'énergie, immédiate au choix',
-      (tester) async {
+  testWidgets('attaques : immédiate des compteurs encadrée, compteurs de '
+      'chaque immédiate dans le détail d\'une chargée', (tester) async {
     final (collection, meta) = await _setUp(tester);
     await _pump(tester, 'Flambusard', collection, meta);
-    String count(String id) => tester
-        .widget<Text>(find.byKey(ValueKey<String>('energy-count-$id')))
-        .data!;
+    String text(String key) =>
+        tester.widget<Text>(find.byKey(ValueKey<String>(key))).data!;
+    // Plus d'éclair ni de compteur sous les chargées : l'immédiate de la méta
+    // (Calcination) est encadrée, sans décaler les lignes.
+    expect(find.byKey(const ValueKey<String>('fast-pick-EMBER')), findsNothing);
+    expect(
+      find.byKey(const ValueKey<String>('energy-count-FLAMETHROWER')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('fast-framed-INCINERATE')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('fast-framed-EMBER')), findsNothing);
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey<String>('move-EMBER'))).dx,
+      tester.getTopLeft(find.byKey(const ValueKey<String>('move-INCINERATE'))).dx,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('move-FLAMETHROWER')));
+    await tester.pumpAndSettle();
+    // Une ligne par immédiate, celle de la méta d'abord.
+    expect(text('move-counts-INCINERATE'), '3 · 3 · 3');
+    expect(text('move-counts-EMBER'), '10 · 9 · 9');
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey<String>('move-counts-INCINERATE'))).dy,
+      lessThan(
+        tester.getTopLeft(find.byKey(const ValueKey<String>('move-counts-EMBER'))).dy,
+      ),
+    );
     expect(find.byKey(const ValueKey<String>('info-energy-count')),
         findsOneWidget);
-    // Super : immédiate de la méta (Calcination, 20 d'énergie).
-    expect(
-      tester
-          .widget<Text>(find.byKey(const ValueKey<String>('energy-fast')))
-          .data,
-      contains('Calcination'),
-    );
-    expect(count('FLAMETHROWER'), '3 · 3 · 3');
-    expect(count('BRAVE_BIRD'), '3 · 3 · 3');
-    // Flammèche (6 d'énergie) : 10, puis 9, puis 9.
-    await tester.tap(find.byKey(const ValueKey<String>('fast-pick-EMBER')));
-    await tester.pumpAndSettle();
-    expect(count('FLAMETHROWER'), '10 · 9 · 9');
-    expect(
-      tester
-          .widget<Text>(find.byKey(const ValueKey<String>('energy-fast')))
-          .data,
-      contains('Flammèche'),
-    );
-    // Changer de ligue reprend l'immédiate de sa méta (Flammèche en Hyper).
-    await tester.tap(find.byKey(const ValueKey<String>('fast-pick-INCINERATE')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey<String>('moves-league-ultra')));
-    await tester.pumpAndSettle();
-    expect(count('BRAVE_BIRD'), '10 · 9 · 9');
   });
 
-  testWidgets('attaques hors méta : la meilleure immédiate pour les compteurs',
+  testWidgets('attaques hors méta : la meilleure immédiate encadrée',
       (tester) async {
     final (collection, meta) = await _setUp(tester);
     await _pump(tester, 'Flambusard', collection, meta);
-    await tester.tap(find.byKey(const ValueKey<String>('fast-pick-EMBER')));
-    await tester.pumpAndSettle();
     // Pas classé en Master : l'immédiate qui rapporte le plus par tour,
     // Calcination ((20 × 1,2 + 20) / 5 contre (7 × 1,2 + 6) / 2).
     await tester.tap(find.byKey(const ValueKey<String>('moves-league-master')));
     await tester.pumpAndSettle();
     expect(
-      tester
-          .widget<Text>(
-            find.byKey(const ValueKey<String>('energy-count-BRAVE_BIRD')),
-          )
-          .data,
-      '3 · 3 · 3',
+      find.byKey(const ValueKey<String>('fast-framed-INCINERATE')),
+      findsOneWidget,
     );
+    // En Hyper, la méta conseille Flammèche.
+    await tester.tap(find.byKey(const ValueKey<String>('moves-league-ultra')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('fast-framed-EMBER')), findsOneWidget);
   });
 
-  testWidgets('coupes : rang dans chaque coupe où il est classé',
-      (tester) async {
+  testWidgets('rôle : explication en fenêtre au toucher', (tester) async {
     final (collection, meta) = await _setUp(tester);
     await _pump(tester, 'Flambusard', collection, meta);
-    String text(String key) =>
-        tester.widget<Text>(find.byKey(ValueKey<String>(key))).data!;
-    expect(find.byKey(const ValueKey<String>('pokemon-cups')), findsOneWidget);
-    expect(text('cup-title-retro-1500'), 'Coupe Rétro · Super');
-    expect(text('cup-rank-retro-1500'), 'n° 2 sur 4 · obscur n° 4');
-    expect(text('cup-rank-premier-2500'), 'n° 1 sur 1');
-    // Pas classé dans la coupe du moment : absente.
-    expect(find.byKey(const ValueKey<String>('cup-row-laic2027gbl-1500')),
-        findsNothing);
-    expect(find.byKey(const ValueKey<String>('cups-none')), findsNothing);
-  });
-
-  testWidgets('coupes : classé dans aucune', (tester) async {
-    final (collection, meta) = await _setUp(tester);
-    await _pump(tester, 'Grolem', collection, meta);
-    expect(find.byKey(const ValueKey<String>('cups-none')), findsOneWidget);
+    final row = find.byKey(const ValueKey<String>('role-row-switch'));
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('role-info')), findsOneWidget);
+    expect(find.text(PokemonRole.switcher.explanation), findsOneWidget);
+    expect(find.text('Note PvPoke en Super : 91'), findsOneWidget);
   });
 
   testWidgets('rôles de la ligue choisie, les deux meilleurs en avant',

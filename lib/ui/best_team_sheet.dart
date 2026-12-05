@@ -10,6 +10,7 @@ import '../core/species_repository.dart';
 import '../state/meta_controller.dart';
 import 'format.dart';
 import 'info_button.dart';
+import 'role_chips.dart';
 import 'search_field.dart';
 import 'type_badge.dart';
 
@@ -463,12 +464,21 @@ class _MemberLine extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  role.label,
-                  key: ValueKey<String>(roleKey),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.primary,
+                InkWell(
+                  onTap: () => showRoleInfo(
+                    context,
+                    role,
+                    score: m.roles?.of(role),
+                  ),
+                  child: Text(
+                    role.label,
+                    key: ValueKey<String>(roleKey),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.primary,
+                      decoration: TextDecoration.underline,
+                      decorationStyle: TextDecorationStyle.dotted,
+                    ),
                   ),
                 ),
                 Text(

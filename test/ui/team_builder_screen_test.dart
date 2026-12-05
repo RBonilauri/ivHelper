@@ -144,6 +144,12 @@ void main() {
       ],
       <String>['Ouvreur', 'Relais', 'Finisseur'],
     );
+    // Toucher la place l'explique.
+    await tester.tap(find.byKey(const ValueKey<String>('best-role-0-0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('role-info')), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
     // Top 50 par défaut, top 100 au choix (la méta de test n'en a que 3).
     expect(
       tester

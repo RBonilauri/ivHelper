@@ -374,12 +374,7 @@ class _Detail extends StatelessWidget {
                     damageLegend,
                     key: ValueKey<String>('info-damage'),
                   ),
-                if (_fast(row) != null &&
-                    row.recordedMoves.any((m) => !m.isFast))
-                  const InfoButton(
-                    energyCountLegend,
-                    key: ValueKey<String>('info-energy-count'),
-                  ),
+
               ],
             ),
             const SizedBox(height: 6),

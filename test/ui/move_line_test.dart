@@ -29,34 +29,13 @@ Future<void> _pump(WidgetTester tester, Widget line) => tester.pumpWidget(
     );
 
 void main() {
-  testWidgets('chargée avec l\'immédiate : compteurs d\'énergie',
+  testWidgets('pas de compteur sous la ligne : il est dans le détail',
       (tester) async {
     await _pump(
       tester,
       const MoveLine(move: _rockSlide, label: 'Éboulement', fast: _mudShot),
     );
-    expect(
-      tester
-          .widget<Text>(
-            find.byKey(const ValueKey<String>('energy-count-ROCK_SLIDE')),
-          )
-          .data,
-      '5 · 4 · 5',
-    );
-  });
-
-  testWidgets('sans immédiate, ou sur l\'immédiate : rien', (tester) async {
-    await _pump(
-      tester,
-      const MoveLine(move: _rockSlide, label: 'Éboulement'),
-    );
     expect(find.byKey(const ValueKey<String>('energy-count-ROCK_SLIDE')),
-        findsNothing);
-    await _pump(
-      tester,
-      const MoveLine(move: _mudShot, label: 'Tir de Boue', fast: _mudShot),
-    );
-    expect(find.byKey(const ValueKey<String>('energy-count-MUD_SHOT')),
         findsNothing);
   });
 
@@ -97,10 +76,18 @@ void main() {
         .widget<Text>(find.byKey(ValueKey<String>('move-stat-$key')))
         .data!;
     expect(find.byKey(const ValueKey<String>('move-detail')), findsOneWidget);
-    expect(stat('energy'), '40 énergie · 2 barres');
+    expect(stat('energy'), '40');
+    expect(find.text('Coût en énergie · 2 barres'), findsOneWidget);
     // 65 / 40, sans bonus de même type.
     expect(stat('dpe'), '1,63');
-    expect(stat('counts'), '5 · 4 · 5 avec Tir de Boue');
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const ValueKey<String>('move-counts-MUD_SHOT')),
+          )
+          .data,
+      '5 · 4 · 5',
+    );
     expect(find.text('Appât'), findsWidgets);
     expect(
       find.textContaining('lancée souvent pour faire tomber les boucliers'),
@@ -123,8 +110,10 @@ void main() {
     String stat(String key) => tester
         .widget<Text>(find.byKey(ValueKey<String>('move-stat-$key')))
         .data!;
-    expect(stat('energy'), '+9 par attaque · 4,5 par tour');
-    expect(stat('duration'), '2 tours · 1 s');
+    expect(stat('energy'), '+9');
+    expect(stat('ept'), '4,5');
+    expect(stat('duration'), '1 s');
+    expect(find.text('Durée (2 tours)'), findsOneWidget);
     // 3 × 1,2 / 2.
     expect(stat('dpt'), '1,8');
   });
