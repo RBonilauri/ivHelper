@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/app.dart';
+import 'package:ivhelper/ui/meta_screen.dart';
 import 'package:ivhelper/core/moves.dart';
 import 'package:ivhelper/core/poke_type.dart';
 import 'package:ivhelper/core/roles.dart';
@@ -952,7 +953,16 @@ void main() {
       tester.widget<FilterChip>(lead).onSelected!(true);
       await tester.pumpAndSettle();
       debugPrint('DEBUG after direct ${tester.widget<FilterChip>(lead).selected} '
-          'tiles ${find.byType(Card).evaluate().map((e) => e.widget.key).toList()}');
+          'tiles ${find.byType(Card).evaluate().map((e) => e.widget.key).toList()} '
+          'chips ${find.byKey(const ValueKey<String>('meta-role-lead'), skipOffstage: false).evaluate().length} '
+          'choisi ${find.text('Rôles · 1 choisi', skipOffstage: false).evaluate().length} '
+          'screens ${find.byType(MetaScreen, skipOffstage: false).evaluate().length} '
+          'owned ${find.byKey(const ValueKey<String>('meta-owned'), skipOffstage: false).evaluate().length}');
+      final owned = find.byKey(const ValueKey<String>('meta-owned'));
+      await tester.tap(owned);
+      await tester.pumpAndSettle();
+      debugPrint('DEBUG owned ${tester.widget<FilterChip>(owned).selected} '
+          'lead ${tester.widget<FilterChip>(lead).selected}');
     }
     expect(tester.widget<FilterChip>(lead).selected, isTrue);
     expect(flambusard, findsNothing);
