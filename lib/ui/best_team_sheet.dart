@@ -445,17 +445,6 @@ class _MemberLine extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: <Widget>[
-          SizedBox(
-            width: 72,
-            child: Text(
-              role.label,
-              key: ValueKey<String>(roleKey),
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
           for (final t in m.types)
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 4),
@@ -471,10 +460,23 @@ class _MemberLine extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: Text(
-              _displayName(m),
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(fontWeight: FontWeight.w600),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  role.label,
+                  key: ValueKey<String>(roleKey),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                Text(
+                  _displayName(m),
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ],
             ),
           ),
           Text(
