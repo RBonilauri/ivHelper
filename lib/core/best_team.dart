@@ -78,7 +78,18 @@ class TeamProposal {
     required this.total,
     required this.threats,
     this.doubled = 0,
+    this.margin = 0,
+    this.sharedWeaknesses = const <PokeType>[],
   });
+
+  /// Marge moyenne, de 0 à 1 : pour chaque adversaire (pondéré), la note du
+  /// meilleur duel d'un membre (note PvPoke / 1000) ; sans duel possible, 1
+  /// s'il est contré, 0 sinon.
+  final double margin;
+
+  /// Types qui touchent au moins deux membres en super efficace et que
+  /// l'on croise dans les attaques du top, du plus présent au moins présent.
+  final List<PokeType> sharedWeaknesses;
 
   /// Adversaires battus par au moins deux membres : plus il y en a, plus la
   /// couverture est solide (un seul membre peut tomber ou être mal placé).

@@ -118,6 +118,35 @@ enum DuelOutcome {
   draw,
 }
 
+/// Issue d'un duel et sa note de 0 à 1000 (comme la « battle rating » de
+/// PvPoke) : 500 × part des PV adverses retirés + 500 × part de ses propres
+/// PV restants. Au-dessus de 500, c'est une victoire.
+class DuelResult {
+  /// Crée un résultat.
+  const DuelResult(this.outcome, this.rating);
+
+  /// Victoire, défaite ou nul, vu du premier Pokémon.
+  final DuelOutcome outcome;
+
+  /// Note de 0 à 1000.
+  final int rating;
+}
+
+/// Bilan de trois duels (0, 1 et 2 boucliers chacun).
+class Matchup {
+  /// Crée un bilan.
+  const Matchup(this.wins, this.rating);
+
+  /// Nombre de victoires sur les trois duels.
+  final int wins;
+
+  /// Note moyenne des trois duels, de 0 à 1000.
+  final double rating;
+
+  /// Vrai si au moins deux duels sur trois sont gagnés.
+  bool get beats => wins >= 2;
+}
+
 class _Charged {
   const _Charged(this.cost, this.damage);
 
@@ -189,7 +218,17 @@ DuelOutcome? _ended(_Side a, _Side b) {
 /// dès que la stratégie le permet, boucliers toujours utilisés. Deux
 /// chargées lancées au même tour : la plus forte attaque passe d'abord.
 /// Les changements de stats des attaques ne sont pas pris en compte.
-DuelOutcome duel(Fighter a, Fighter b, {int shields = 1}) {
+DuelOutcome duel(Fighter a, Fighter b, {int shields = 1}) =>
+    duelResult(a, b, shields: shields).outcome;
+
+/// Comme [duel], avec la note du duel ([DuelResult.rating]).
+DuelResult duelResult(Fighter a, Fighter b, {int shields = 1}) =>
+    DuelResult(_duel(a, b, shields: shields), 0);
+
+/// Bilan de [a] contre [b] sur les trois duels (0, 1 et 2 boucliers).
+Matchup matchup(Fighter a, Fighter b) => const Matchup(0, 0);
+
+DuelOutcome _duel(Fighter a, Fighter b, {int shields = 1}) {
   final sa = _Side(a, shields);
   final sb = _Side(b, shields);
   final fastA = pvpDamage(a.fast, a, b);

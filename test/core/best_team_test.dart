@@ -101,6 +101,108 @@ void main() {
     expect(teams.single.doubled, 1);
   });
 
+  test('marge : une victoire large vaut plus qu\'une victoire de justesse', () {
+    final charged = <Move>[
+      const Move(
+        id: 'BODY',
+        nameFr: 'Plaquage',
+        type: PokeType.normal,
+        isFast: false,
+        power: 100,
+        energy: 50,
+      ),
+    ];
+    Fighter fighter(int gain, {int hp = 150}) => Fighter(
+          types: const <PokeType>[PokeType.normal],
+          atk: 120,
+          def: 120,
+          hp: hp,
+          fast: Move(
+            id: 'TACKLE_$gain',
+            nameFr: 'Charge',
+            type: PokeType.normal,
+            isFast: true,
+            power: 3,
+            energyGain: gain,
+            turns: 1,
+          ),
+          charged: charged,
+        );
+    TeamCandidate member(
+      String id,
+      String species,
+      Fighter f, {
+      int ivRank = 1,
+    }) =>
+        TeamCandidate(
+          id: id,
+          species: species,
+          shadow: false,
+          types: const <PokeType>[PokeType.normal],
+          moveTypes: const <PokeType>[PokeType.normal],
+          ivRank: ivRank,
+          fighter: f,
+        );
+    // Notes vérifiées par un port Python du duel : 831,3 (large), 658
+    // (de justesse), 479 (perd).
+    final big = member('big', 'Ronflex', fighter(10));
+    final narrow = member('narrow', 'Leveinard', fighter(5));
+    final l1 = member('l1', 'Rattatac', fighter(3, hp: 140));
+    // Moins bon rang d'IV : départage les égalités avec l1.
+    final l2 = member('l2', 'Miaouss', fighter(3, hp: 140), ivRank: 2);
+    final teams = bestTeams(
+      <TeamCandidate>[big, narrow, l1, l2],
+      <MetaEntry>[_meta[0]],
+      opponentFighters: <Fighter?>[fighter(3)],
+      count: 100,
+    );
+    List<String> ids(TeamProposal t) =>
+        <String>[for (final m in t.members) m.id];
+    final withBig = teams.indexWhere((t) => ids(t).join() == 'bigl1l2');
+    final withNarrow = teams.indexWhere((t) => ids(t).join() == 'narrowl1l2');
+    expect(teams[withBig].coverage, 1.0);
+    expect(teams[withNarrow].coverage, 1.0);
+    expect(teams[withBig].margin, closeTo(0.831333, 1e-6));
+    expect(teams[withNarrow].margin, closeTo(0.658, 1e-6));
+    expect(withBig, lessThan(withNarrow));
+    expect(ids(teams.first), <String>['big', 'narrow', 'l1']);
+  });
+
+  test('faiblesse partagée par deux membres face aux attaques du top', () {
+    final teams = bestTeams(
+      <TeamCandidate>[
+        _c('a', 'Aligatueur', PokeType.water, score: 90),
+        _c('b', 'Simiabraz', PokeType.fire, score: 80),
+        _c('e', 'Tortank', PokeType.water, score: 90),
+      ],
+      _meta,
+    );
+    // Deux Eau : faibles à Plante (Ptéra en a) et à Électrik (personne).
+    expect(teams.single.sharedWeaknesses, <PokeType>[PokeType.grass]);
+  });
+
+  test('faiblesse partagée : l\'équipe passe derrière une équipe sans', () {
+    List<String> ids(TeamProposal t) =>
+        <String>[for (final m in t.members) m.id];
+    final teams = bestTeams(
+      <TeamCandidate>[
+        _c('a', 'Aligatueur', PokeType.water, score: 80),
+        _c('b', 'Simiabraz', PokeType.fire, score: 80),
+        _c('c', 'Élekable', PokeType.electric, score: 80),
+        _c('e', 'Tortank', PokeType.water, score: 80),
+      ],
+      _meta,
+      count: 10,
+    );
+    // a, b, e : même couverture que a, b, c et plus de solidité (Feunard
+    // battu deux fois), mais deux membres faibles à Plante.
+    final abc = teams.indexWhere((t) => ids(t).join() == 'abc');
+    final abe = teams.indexWhere((t) => ids(t).join() == 'abe');
+    expect(teams[abe].coverage, teams[abc].coverage);
+    expect(abc, lessThan(abe));
+    expect(teams[abc].sharedWeaknesses, isEmpty);
+  });
+
   test('une équipe forte qui couvre moins passe devant une faible qui couvre '
       'tout', () {
     List<String> ids(TeamProposal t) =>
