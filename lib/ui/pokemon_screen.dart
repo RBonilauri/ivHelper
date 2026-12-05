@@ -1296,7 +1296,10 @@ class _MovesState extends State<_Moves> {
     Widget line(String id) {
       final m = moves[id];
       if (m == null) return const SizedBox.shrink();
-      final moveLine = MoveLine(
+      // L'immédiate de référence des compteurs (méta, sinon la plus
+      // rentable) passe en tête du détail des chargées ; pas de cadre :
+      // rien à choisir ici (retiré à la demande de Pickles).
+      return MoveLine(
         key: ValueKey<String>('move-$id'),
         move: m,
         label: moveLabel(m, species),
@@ -1304,23 +1307,6 @@ class _MovesState extends State<_Moves> {
         types: species.types,
         fast: m.isFast ? null : counted,
         fastOptions: m.isFast ? const <Move>[] : fastMoves,
-      );
-      if (!m.isFast) return moveLine;
-      // L'immédiate des compteurs est encadrée, sans décaler les lignes.
-      final framed = m.id == counted?.id;
-      return DecoratedBox(
-        key: framed ? ValueKey<String>('fast-framed-$id') : null,
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: framed ? theme.colorScheme.primary : Colors.transparent,
-            width: 1.5,
-          ),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: moveLine,
-        ),
       );
     }
 
@@ -1338,17 +1324,12 @@ class _MovesState extends State<_Moves> {
           child: Text(
             entry == null
                 ? 'Pas classé en ${board.label} : aucune attaque en gras.'
-                : 'En gras : attaques conseillées par la méta ${board.label}.',
+                    ' Touche une attaque pour son détail.'
+                : 'En gras : attaques conseillées par la méta ${board.label}.'
+                    ' Touche une attaque pour son détail.',
             style: theme.textTheme.bodySmall,
           ),
         ),
-        if (counted != null)
-          Text(
-            'Encadrée : l\'immédiate des compteurs d\'énergie. Touche une '
-            'attaque pour son détail.',
-            key: const ValueKey<String>('energy-fast'),
-            style: theme.textTheme.bodySmall,
-          ),
         const SizedBox(height: 6),
         Text('Immédiates', style: theme.textTheme.labelMedium),
         for (final id in species.fastMoves) line(id),
