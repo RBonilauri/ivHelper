@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/app.dart';
+import 'package:ivhelper/ui/search_field.dart';
 import 'package:ivhelper/core/moves.dart';
 import 'package:ivhelper/core/poke_type.dart';
 import 'package:ivhelper/core/roles.dart';
@@ -951,6 +952,10 @@ void main() {
 
     // Filtres repliés par défaut : seule la recherche est visible.
     expect(find.byKey(const ValueKey<String>('meta-owned')), findsNothing);
+    // Un espace sépare la recherche de la liste, filtres repliés.
+    final gap = tester.getRect(find.byKey(const ValueKey<String>('meta-1'))).top -
+        tester.getRect(find.byType(SearchField)).bottom;
+    expect(gap, greaterThanOrEqualTo(10));
     expect(find.byKey(const ValueKey<String>('meta-type-dragon')), findsNothing);
     await tester.tap(find.byKey(const ValueKey<String>('meta-filters-toggle')));
     await tester.pumpAndSettle();
