@@ -88,6 +88,45 @@ void main() {
     expect(teams[1].coverage, lessThanOrEqualTo(best.coverage));
   });
 
+  test('solidité : adversaires battus par au moins deux membres', () {
+    final teams = bestTeams(
+      <TeamCandidate>[
+        _c('a', 'Aligatueur', PokeType.water, score: 90),
+        _c('b', 'Simiabraz', PokeType.fire, score: 80),
+        _c('c', 'Élekable', PokeType.electric, score: 70),
+      ],
+      _meta,
+    );
+    // Corvaillus : battu par Simiabraz et par Élekable.
+    expect(teams.single.doubled, 1);
+  });
+
+  test('une équipe forte qui couvre moins passe devant une faible qui couvre '
+      'tout', () {
+    List<String> ids(TeamProposal t) =>
+        <String>[for (final m in t.members) m.id];
+    final teams = bestTeams(
+      <TeamCandidate>[
+        _c('w1', 'Aligatueur', PokeType.water, score: 5),
+        _c('w2', 'Simiabraz', PokeType.fire, score: 5),
+        _c('w3', 'Élekable', PokeType.electric, score: 5),
+        _c('s1', 'Dracaufeu', PokeType.fire, score: 100),
+        _c('s2', 'Électhor', PokeType.electric, score: 100),
+        _c('s3', 'Ronflex', PokeType.normal, score: 100),
+      ],
+      _meta,
+      count: 100,
+    );
+    final weak = teams.indexWhere((t) => ids(t).join() == 'w1w2w3');
+    final strong = teams.indexWhere((t) => ids(t).join() == 's1s2s3');
+    // Faible : 100 % de couverture ; forte : 60 %, mais des stars.
+    expect(teams[weak].coverage, 1.0);
+    expect(teams[strong].coverage, closeTo(0.6, 1e-9));
+    expect(strong, lessThan(weak));
+    // La meilleure mêle couverture complète et membres forts.
+    expect(ids(teams.first), <String>['w1', 's1', 's2']);
+  });
+
   test('menaces : adversaires non couverts, du haut de la méta d\'abord', () {
     final teams = bestTeams(
       <TeamCandidate>[
@@ -256,6 +295,94 @@ void main() {
         meta,
       );
       expect(list.single.moveTypes, <PokeType>[PokeType.water, PokeType.fire]);
+    });
+
+    test('hors méta, sans attaque enregistrée : duel avec ses attaques '
+        'probables', () {
+      const gun = Move(
+        id: 'WATER_GUN',
+        nameFr: 'Pistolet à O',
+        type: PokeType.water,
+        isFast: true,
+        power: 3,
+        energyGain: 3,
+        turns: 1,
+      );
+      const bite = Move(
+        id: 'BITE',
+        nameFr: 'Morsure',
+        type: PokeType.dark,
+        isFast: true,
+        power: 4,
+        energyGain: 2,
+        turns: 1,
+      );
+      const hydro = Move(
+        id: 'HYDRO_CANNON',
+        nameFr: 'Hydroblast',
+        type: PokeType.water,
+        isFast: false,
+        power: 80,
+        energy: 40,
+      );
+      const crunch = Move(
+        id: 'CRUNCH',
+        nameFr: 'Mâchouille',
+        type: PokeType.dark,
+        isFast: false,
+        power: 70,
+        energy: 45,
+      );
+      const iceBeam = Move(
+        id: 'ICE_BEAM',
+        nameFr: 'Laser Glace',
+        type: PokeType.ice,
+        isFast: false,
+        power: 90,
+        energy: 55,
+      );
+      final book = MoveBook(const <Move>[gun, bite, hydro, crunch, iceBeam]);
+      final list = teamCandidates(
+        <CollectionRow>[
+          CollectionRow(
+            entry: const CollectionEntry(
+              id: 'z',
+              speciesName: 'Aligatueur',
+              iv: Iv(0, 15, 15),
+              maxLevel: 50,
+              league: League.great,
+              rank: 1,
+              percent: 100,
+              cp: 1490,
+              level: 30,
+              shadow: ShadowState.none,
+            ),
+            species: const Species(
+              dex: 160,
+              nameFr: 'Aligatueur',
+              base: BaseStats(150, 151, 198),
+              types: <PokeType>[PokeType.water],
+              fastMoves: <String>['WATER_GUN', 'BITE'],
+              chargedMoves: <String>['HYDRO_CANNON', 'CRUNCH', 'ICE_BEAM'],
+            ),
+            recordedMoves: const <Move>[],
+            learnableMoves: const <Move>[gun, bite, hydro, crunch, iceBeam],
+          ),
+        ],
+        League.great,
+        meta,
+        moves: book,
+      );
+      final c = list.single;
+      // Pas toutes les attaques apprenables : l'immédiate la plus rentable
+      // et les deux chargées les plus rentables, comme dans le jeu.
+      expect(c.moveTypes, <PokeType>[PokeType.water, PokeType.ice]);
+      expect(c.fighter, isNotNull);
+      expect(c.fighter!.fast.id, 'WATER_GUN');
+      expect(
+        <String>[for (final m in c.fighter!.charged) m.id],
+        <String>['HYDRO_CANNON', 'ICE_BEAM'],
+      );
     });
 
     test('ligue Mini : pas de méta, pas de candidat', () {

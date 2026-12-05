@@ -125,6 +125,15 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('3 adversaires contrés sur 3'), findsOneWidget);
+    // Solidité de la couverture et explication du classement.
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey<String>('best-depth-0')))
+          .data,
+      endsWith('battus par au moins deux membres'),
+    );
+    expect(find.byKey(const ValueKey<String>('info-best-ranking')),
+        findsOneWidget);
 
     // En Hyper, rien n'est tagué.
     await tester.tap(find.byKey(const ValueKey<String>('best-league-ultra')));

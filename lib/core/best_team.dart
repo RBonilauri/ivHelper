@@ -2,6 +2,7 @@ import 'collection.dart';
 import 'duel.dart';
 import 'meta.dart';
 import 'moves.dart';
+import 'moveset.dart';
 import 'poke_type.dart';
 import 'species_repository.dart';
 import 'stats.dart';
@@ -45,7 +46,7 @@ class TeamCandidate {
   final List<PokeType> types;
 
   /// Types de ses attaques : enregistrées, sinon conseillées par la méta,
-  /// sinon apprenables.
+  /// sinon ses attaques probables ([defaultMoveset]), sinon apprenables.
   final List<PokeType> moveTypes;
 
   /// Rang d'IV dans la ligue (1 = meilleur).
@@ -76,7 +77,12 @@ class TeamProposal {
     required this.covered,
     required this.total,
     required this.threats,
+    this.doubled = 0,
   });
+
+  /// Adversaires battus par au moins deux membres : plus il y en a, plus la
+  /// couverture est solide (un seul membre peut tomber ou être mal placé).
+  final int doubled;
 
   /// Les trois membres, dans l'ordre de la collection.
   final List<TeamCandidate> members;
@@ -130,9 +136,11 @@ const int _poolSize = 40;
 /// Les [count] meilleures équipes de trois espèces distinctes parmi
 /// [candidates], contre les [top] premiers de [opponents].
 ///
-/// L'adversaire de rang i (à partir de 0) sur N pèse `2 − i/N`. Les équipes
-/// sont classées par couverture, puis par somme des notes méta, puis par
-/// somme des rangs d'IV. Pour une même espèce (et même état obscur), seul
+/// L'adversaire de rang i (à partir de 0) sur N pèse `2 − i/N`. Note d'une
+/// équipe : 0,6 × couverture pondérée (au moins un membre bat l'adversaire)
+/// + 0,3 × force (moyenne des notes PvPoke des membres, 0 hors méta) + 0,1 ×
+/// solidité (part pondérée des adversaires battus par au moins deux
+/// membres) ; égalités : couverture, puis somme des rangs d'IV. Pour une même espèce (et même état obscur), seul
 /// le meilleur rang d'IV est gardé. Liste vide s'il y a moins de trois
 /// espèces. [opponentFighters] (même ordre que [opponents]) permet les duels
 /// estimés contre les adversaires connus.
@@ -233,16 +241,28 @@ List<TeamProposal> bestTeams(
         final team = <TeamCandidate>[for (final i in idx) unique[i]];
         if (_clash(team[2], team[0]) || _clash(team[2], team[1])) continue;
         if (!mustHave.every(idx.contains)) continue;
-        final covered = <bool>[
+        final wins = <int>[
           for (var i = 0; i < n; i++)
-            masks[idx[0]][i] || masks[idx[1]][i] || masks[idx[2]][i],
+            (masks[idx[0]][i] ? 1 : 0) +
+                (masks[idx[1]][i] ? 1 : 0) +
+                (masks[idx[2]][i] ? 1 : 0),
         ];
+        final covered = <bool>[for (final w in wins) w > 0];
+        final twice = <bool>[for (final w in wins) w > 1];
+        final coverage =
+            totalWeight == 0 ? 0.0 : weightOf(covered) / totalWeight;
+        final depth = totalWeight == 0 ? 0.0 : weightOf(twice) / totalWeight;
+        final strength =
+            team.fold<double>(0, (a, c) => a + (c.metaScore ?? 0)) / 300;
         scored.add(
           _Scored(
             team,
             covered,
-            totalWeight == 0 ? 0 : weightOf(covered) / totalWeight,
-            team.fold<double>(0, (a, c) => a + (c.metaScore ?? 0)),
+            coverage,
+            _coverageWeight * coverage +
+                _strengthWeight * strength +
+                _depthWeight * depth,
+            twice.where((t) => t).length,
             team.fold<int>(0, (a, c) => a + c.ivRank),
           ),
         );
@@ -250,10 +270,10 @@ List<TeamProposal> bestTeams(
     }
   }
   scored.sort((a, b) {
+    final byScore = b.score.compareTo(a.score);
+    if (byScore != 0) return byScore;
     final byCoverage = b.coverage.compareTo(a.coverage);
     if (byCoverage != 0) return byCoverage;
-    final byScore = b.metaScore.compareTo(a.metaScore);
-    if (byScore != 0) return byScore;
     return a.ivRanks.compareTo(b.ivRanks);
   });
   return <TeamProposal>[
@@ -262,6 +282,7 @@ List<TeamProposal> bestTeams(
         members: s.team,
         coverage: s.coverage,
         covered: s.covered.where((c) => c).length,
+        doubled: s.doubled,
         total: n,
         threats: <String>[
           for (var i = 0; i < n; i++)
@@ -277,14 +298,34 @@ bool _clash(TeamCandidate a, TeamCandidate b) =>
     a.species == b.species || a.id == b.id;
 
 class _Scored {
-  _Scored(this.team, this.covered, this.coverage, this.metaScore, this.ivRanks);
+  _Scored(
+    this.team,
+    this.covered,
+    this.coverage,
+    this.score,
+    this.doubled,
+    this.ivRanks,
+  );
 
   final List<TeamCandidate> team;
   final List<bool> covered;
   final double coverage;
-  final double metaScore;
+  final double score;
+  final int doubled;
   final int ivRanks;
 }
+
+/// Poids de la couverture (au moins un membre bat l'adversaire) dans la note
+/// d'une équipe.
+const double _coverageWeight = 0.6;
+
+/// Poids de la force des membres (moyenne de leurs notes PvPoke sur 100,
+/// 0 hors méta) : une équipe de Pokémon faibles qui couvre tout sur le
+/// papier ne passe pas devant une équipe forte.
+const double _strengthWeight = 0.3;
+
+/// Poids de la solidité (adversaires battus par au moins deux membres).
+const double _depthWeight = 0.1;
 
 /// Méta correspondant à [league], ou `null` (pas de méta en ligue Mini).
 MetaLeague? metaLeagueOf(League league) => switch (league) {
@@ -367,13 +408,32 @@ TeamCandidate _candidate(
       for (final c in entry.charged)
         if (moves[c.id] case final move?) move,
   ];
+  // Ni attaque enregistrée ni méta : ses attaques probables (méta d'une
+  // autre ligue, sinon les plus rentables), jamais toutes ses attaques
+  // apprenables à la fois.
+  final probable = row.recordedMoves.isEmpty && entry == null && moves != null
+      ? defaultMoveset(species, league, meta, moves)
+      : const <Move>[];
+  final probableFast = <Move>[
+    for (final m in probable)
+      if (m.isFast) m,
+  ];
   final fighter = Fighter.of(
     base: species.base,
     iv: row.entry.iv,
     level: level,
     types: species.types,
-    fast: recordedFast.isNotEmpty ? recordedFast.first : metaFast,
-    charged: recordedCharged.isNotEmpty ? recordedCharged : metaCharged,
+    fast: recordedFast.isNotEmpty
+        ? recordedFast.first
+        : metaFast ?? (probableFast.isEmpty ? null : probableFast.first),
+    charged: recordedCharged.isNotEmpty
+        ? recordedCharged
+        : metaCharged.isNotEmpty
+            ? metaCharged
+            : <Move>[
+                for (final m in probable)
+                  if (!m.isFast) m,
+              ],
     shadow: shadow,
   );
   final List<PokeType> moveTypes;
@@ -384,6 +444,8 @@ TeamCandidate _candidate(
       entry.fast.type,
       for (final m in entry.charged) m.type,
     ];
+  } else if (probable.isNotEmpty) {
+    moveTypes = <PokeType>[for (final m in probable) m.type];
   } else {
     moveTypes = <PokeType>[for (final m in row.learnableMoves) m.type];
   }

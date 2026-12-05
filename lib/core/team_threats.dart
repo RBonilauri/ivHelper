@@ -2,6 +2,7 @@ import 'best_team.dart';
 import 'duel.dart';
 import 'meta.dart';
 import 'moves.dart';
+import 'moveset.dart';
 import 'poke_type.dart';
 import 'species_repository.dart';
 import 'stats.dart';
@@ -100,12 +101,17 @@ TeamCandidate threatMember(
   bool shadow = false,
 }) {
   final entry = meta.entryFor(species.nameFr, board, shadow: shadow);
+  // Ni attaque choisie ni méta : ses attaques probables, pas toutes ses
+  // attaques apprenables à la fois.
+  final picks = chosen.isEmpty && entry == null
+      ? defaultMoveset(species, board, meta, moves)
+      : chosen;
   final chosenFast = <Move>[
-    for (final m in chosen)
+    for (final m in picks)
       if (m.isFast) m,
   ];
   final chosenCharged = <Move>[
-    for (final m in chosen)
+    for (final m in picks)
       if (!m.isFast) m,
   ];
   final metaFast = entry == null ? null : moves[entry.fast.id];
@@ -128,8 +134,8 @@ TeamCandidate threatMember(
     shadow: shadow,
   );
   final List<PokeType> moveTypes;
-  if (chosen.isNotEmpty) {
-    moveTypes = <PokeType>[for (final m in chosen) m.type];
+  if (picks.isNotEmpty) {
+    moveTypes = <PokeType>[for (final m in picks) m.type];
   } else if (entry != null) {
     moveTypes = <PokeType>[
       entry.fast.type,
