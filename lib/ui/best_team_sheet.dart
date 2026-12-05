@@ -8,6 +8,7 @@ import '../core/moves.dart';
 import '../core/species_repository.dart';
 import '../state/meta_controller.dart';
 import 'format.dart';
+import 'info_button.dart';
 import 'search_field.dart';
 import 'type_badge.dart';
 
@@ -190,9 +191,19 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                'Ma meilleure équipe',
-                style: theme.textTheme.titleMedium,
+              child: Row(
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      'Ma meilleure équipe',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  const InfoButton(
+                    bestTeamRanking,
+                    key: ValueKey<String>('info-best-ranking'),
+                  ),
+                ],
               ),
             ),
             Padding(
@@ -286,6 +297,16 @@ class _Message extends StatelessWidget {
       );
 }
 
+/// Comment les équipes sont classées, dans le « i » du titre.
+const String bestTeamRanking =
+    'Note de chaque équipe : 60 % pour la couverture du top 50 (au moins un '
+    'membre bat l\'adversaire, le haut de la méta compte davantage), 30 % '
+    'pour la force de ses membres (note PvPoke, 0 hors méta) et 10 % pour '
+    'la solidité (adversaires battus par au moins deux membres). Une équipe '
+    'de Pokémon faibles qui couvre tout sur le papier ne passe donc pas '
+    'devant une équipe forte. Duels estimés avec tes attaques enregistrées, '
+    'sinon celles de la méta, sinon ses attaques les plus probables.';
+
 class _ProposalCard extends StatelessWidget {
   const _ProposalCard({
     required this.index,
@@ -319,6 +340,13 @@ class _ProposalCard extends StatelessWidget {
             ),
             Text(
               '${p.covered} adversaires contrés sur ${p.total}',
+              style: theme.textTheme.bodySmall,
+            ),
+            Text(
+              p.doubled == 0
+                  ? 'Aucun battu par au moins deux membres'
+                  : '${p.doubled} battus par au moins deux membres',
+              key: ValueKey<String>('best-depth-$index'),
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
