@@ -947,6 +947,8 @@ void main() {
     expect(find.text('Finisseur (0)'), findsOneWidget);
     await tester.tap(lead);
     await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(lead).selected, isTrue);
+    debugPrint('DEBUG tuiles: ${find.byType(Card).evaluate().map((e) => e.widget.key).toList()}');
     expect(flambusard, findsNothing);
     expect(altaria, findsOneWidget);
     expect(find.text('Rôles · 1 choisi'), findsOneWidget);
