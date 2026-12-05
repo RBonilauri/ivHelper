@@ -1,6 +1,7 @@
 import 'league.dart';
 import 'moves.dart';
 import 'poke_type.dart';
+import 'roles.dart';
 import 'species_repository.dart';
 import 'stats.dart';
 
@@ -360,7 +361,12 @@ class CollectionFilter {
     this.movesEither = false,
     this.query = '',
     this.megaOnly = false,
+    this.roles = const <PokemonRole>{},
   });
+
+  /// Rôles choisis (vide : tous) : un d'eux doit être parmi les deux
+  /// meilleurs du Pokémon dans la méta de la ligue de son tag.
+  final Set<PokemonRole> roles;
 
   /// Vrai pour ne garder que les Pokémon avec au moins une forme méga
   /// cochée (le rang méta est alors celui de leur meilleure méga, dans la
@@ -418,7 +424,8 @@ class CollectionFilter {
       (filtersFast ? 1 : 0) +
       (filtersCharged ? 1 : 0) +
       (favoritesOnly ? 1 : 0) +
-      (megaOnly ? 1 : 0);
+      (megaOnly ? 1 : 0) +
+      (roles.isEmpty ? 0 : 1);
 
   /// Copie avec les champs donnés remplacés ; [clearLeague], [clearMaxRank] et
   /// [clearMaxMetaRank] retirent ces filtres.
@@ -438,6 +445,7 @@ class CollectionFilter {
     bool? movesEither,
     String? query,
     bool? megaOnly,
+    Set<PokemonRole>? roles,
   }) =>
       CollectionFilter(
         league: clearLeague ? null : (league ?? this.league),
@@ -453,11 +461,17 @@ class CollectionFilter {
         movesEither: movesEither ?? this.movesEither,
         query: query ?? this.query,
         megaOnly: megaOnly ?? this.megaOnly,
+        roles: roles ?? this.roles,
       );
 
   /// Vrai si [row] passe tous les filtres ; [metaRankOf] donne le rang méta
-  /// (sans lui, ou non classé, le filtre de rang de ligue refuse l'entrée).
-  bool accepts(CollectionRow row, [MetaRankOf? metaRankOf]) {
+  /// (sans lui, ou non classé, le filtre de rang de ligue refuse l'entrée) et
+  /// [rolesOf] les notes de rôle (sans elles, le filtre de rôle la refuse).
+  bool accepts(
+    CollectionRow row, [
+    MetaRankOf? metaRankOf,
+    RolesOf? rolesOf,
+  ]) {
     final e = row.entry;
     final q = normalizeName(query.trim());
     if (q.isNotEmpty && !normalizeName(row.species.nameFr).contains(q)) {
@@ -474,6 +488,9 @@ class CollectionFilter {
       if (meta == null || meta > maxMeta) return false;
     }
     if (types.isNotEmpty && !row.species.types.any(types.contains)) {
+      return false;
+    }
+    if (roles.isNotEmpty && !matchesRoles(rolesOf?.call(e), roles)) {
       return false;
     }
     return _acceptsMoves(row.filterMoves);
@@ -498,16 +515,21 @@ class CollectionFilter {
 /// Rang méta d'une entrée dans la ligue de son tag, ou `null` si non classée.
 typedef MetaRankOf = int? Function(CollectionEntry entry);
 
+/// Notes de rôle d'une entrée dans la ligue de son tag, ou `null`.
+typedef RolesOf = RoleScores? Function(CollectionEntry entry);
+
 /// Applique [filter] à [rows] puis les trie selon [sort] ; [metaRankOf] sert
 /// au filtre de rang de ligue et au tri par rang méta (sans lui, tous sont
-/// « non classés »).
+/// « non classés »), [rolesOf] au filtre de rôle.
 List<CollectionRow> filterAndSort(
   Iterable<CollectionRow> rows,
   CollectionFilter filter,
   CollectionSort sort, {
   MetaRankOf? metaRankOf,
+  RolesOf? rolesOf,
 }) {
-  final list = rows.where((r) => filter.accepts(r, metaRankOf)).toList();
+  final list =
+      rows.where((r) => filter.accepts(r, metaRankOf, rolesOf)).toList();
   int byName(CollectionRow a, CollectionRow b) => normalizeName(
         a.species.nameFr,
       ).compareTo(normalizeName(b.species.nameFr));

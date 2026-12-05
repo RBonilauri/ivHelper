@@ -449,15 +449,17 @@ List<String> _strings(Object? raw) => <String>[
       for (final v in (raw as List<dynamic>?) ?? const <dynamic>[]) v as String,
     ];
 
-/// Filtre la liste méta. Les critères se combinent (ET) ; dans [types] et
-/// [moveTypes], un seul type choisi suffit (OU). [moveTypes] porte sur les
-/// attaques recommandées (immédiate ou chargées) ; [keep] ajoute un critère
-/// libre (par exemple : possédé dans cette ligue).
+/// Filtre la liste méta. Les critères se combinent (ET) ; dans [types],
+/// [moveTypes] et [roles], un seul choix suffit (OU). [moveTypes] porte sur
+/// les attaques recommandées (immédiate ou chargées), [roles] sur les deux
+/// meilleurs rôles PvPoke ([matchesRoles]) ; [keep] ajoute un critère libre
+/// (par exemple : possédé dans cette ligue).
 List<MetaEntry> filterMeta(
   Iterable<MetaEntry> entries, {
   String query = '',
   Set<PokeType> types = const <PokeType>{},
   Set<PokeType> moveTypes = const <PokeType>{},
+  Set<PokemonRole> roles = const <PokemonRole>{},
   bool Function(MetaEntry entry)? keep,
 }) {
   final q = normalizeName(query);
@@ -468,6 +470,7 @@ List<MetaEntry> filterMeta(
           (moveTypes.isEmpty ||
               <MetaMove>[e.fast, ...e.charged]
                   .any((m) => moveTypes.contains(m.type))) &&
+          matchesRoles(e.roles, roles) &&
           (keep == null || keep(e)))
         e,
   ];

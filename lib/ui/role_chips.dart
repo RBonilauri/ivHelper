@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/roles.dart';
 import 'format.dart';
+import 'info_button.dart';
 
 /// Icône de chaque rôle.
 const Map<PokemonRole, IconData> roleIcons = <PokemonRole, IconData>{
@@ -229,4 +230,102 @@ class RoleBars extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Filtre par rôle : une pastille par rôle avec le nombre de Pokémon dont il
+/// est un des deux meilleurs ; plusieurs cochés = un seul suffit.
+class RoleFilterRow extends StatelessWidget {
+  /// Crée le filtre.
+  const RoleFilterRow({
+    required this.counts,
+    required this.selected,
+    required this.onChanged,
+    required this.keyPrefix,
+    required this.infoKey,
+    required this.boardLabel,
+    super.key,
+  });
+
+  /// Nombre de Pokémon par rôle (parmi leurs deux meilleurs).
+  final Map<PokemonRole, int> counts;
+
+  /// Rôles cochés.
+  final Set<PokemonRole> selected;
+
+  /// Appelé avec la nouvelle sélection.
+  final ValueChanged<Set<PokemonRole>> onChanged;
+
+  /// Préfixe des clés des pastilles (`<prefix>-<rôle>`).
+  final String keyPrefix;
+
+  /// Clé du « i » d'explication.
+  final String infoKey;
+
+  /// Classement d'où viennent les notes (« Super », « la ligue du tag »).
+  final String boardLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final n = selected.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Flexible(
+              child: Text(
+                n == 0 ? 'Rôles' : 'Rôles · $n choisi${n > 1 ? 's' : ''}',
+                style: theme.textTheme.labelLarge,
+              ),
+            ),
+            InfoButton(
+              'Garde les Pokémon dont un des rôles cochés est parmi leurs deux '
+              'meilleurs (notes PvPoke en $boardLabel). Plusieurs rôles cochés '
+              ': un seul suffit. Les Pokémon sans note de rôle sont écartés.',
+              key: ValueKey<String>(infoKey),
+            ),
+            const Spacer(),
+            if (n > 0)
+              TextButton(
+                onPressed: () => onChanged(const <PokemonRole>{}),
+                child: const Text('Tous les rôles'),
+              ),
+          ],
+        ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 2,
+          children: <Widget>[
+            for (final r in PokemonRole.values)
+              FilterChip(
+                key: ValueKey<String>('$keyPrefix-${r.key}'),
+                avatar: Icon(roleIcons[r], size: 18),
+                label: Text('${r.label} (${counts[r] ?? 0})'),
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                selected: selected.contains(r),
+                onSelected: (on) => onChanged(<PokemonRole>{
+                  for (final x in selected)
+                    if (x != r) x,
+                  if (on) r,
+                }),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Nombre de Pokémon par rôle parmi leurs deux meilleurs, pour [roles].
+Map<PokemonRole, int> roleCounts(Iterable<RoleScores?> roles) {
+  final counts = <PokemonRole, int>{};
+  for (final r in roles) {
+    if (r == null) continue;
+    for (final role in r.best()) {
+      counts[role] = (counts[role] ?? 0) + 1;
+    }
+  }
+  return counts;
 }

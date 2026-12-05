@@ -51,4 +51,26 @@ void main() {
     expect(<int>[none.lead, none.switcher, none.closer], <int>[0, 1, 2]);
     expect(none.fit, 0);
   });
+
+  test('filtre par rôle : un des rôles choisis parmi les deux meilleurs', () {
+    // Charge 94,6 et Régularité 94 en tête, puis Relais 91.
+    const roles = RoleScores(<double>[87.7, 86.6, 91, 94.6, 85.1, 94]);
+    expect(matchesRoles(roles, const <PokemonRole>{}), isTrue);
+    expect(matchesRoles(roles, const <PokemonRole>{PokemonRole.charger}), isTrue);
+    expect(
+      matchesRoles(roles, const <PokemonRole>{PokemonRole.consistency}),
+      isTrue,
+    );
+    expect(matchesRoles(roles, const <PokemonRole>{PokemonRole.switcher}), isFalse);
+    expect(
+      matchesRoles(
+        roles,
+        const <PokemonRole>{PokemonRole.lead, PokemonRole.charger},
+      ),
+      isTrue,
+    );
+    // Sans notes : refusé dès qu'un rôle est choisi.
+    expect(matchesRoles(null, const <PokemonRole>{}), isTrue);
+    expect(matchesRoles(null, const <PokemonRole>{PokemonRole.lead}), isFalse);
+  });
 }

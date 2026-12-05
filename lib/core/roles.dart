@@ -161,3 +161,11 @@ RoleAssignment assignRoles(List<RoleScores?> members) {
     fit: bestSum / 300,
   );
 }
+
+/// Vrai si [wanted] est vide, ou si un de ses rôles est parmi les deux
+/// meilleurs de [roles] (faux sans notes dès qu'un rôle est choisi).
+bool matchesRoles(RoleScores? roles, Set<PokemonRole> wanted) {
+  if (wanted.isEmpty) return true;
+  if (roles == null) return false;
+  return roles.best().any(wanted.contains);
+}

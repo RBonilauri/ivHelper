@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/core/collection.dart';
 import 'package:ivhelper/core/moves.dart';
 import 'package:ivhelper/core/poke_type.dart';
+import 'package:ivhelper/core/roles.dart';
 import 'package:ivhelper/core/species_repository.dart';
 import 'package:ivhelper/core/stats.dart';
 
@@ -130,6 +131,41 @@ void main() {
     expect(cleared.maxMetaRank, isNull);
     expect(cleared.maxRank, 1);
     expect(f.copyWith(maxMetaRank: 1).maxMetaRank, 1);
+  });
+
+  test('filtre de rôle : notes de la ligue du tag, un des rôles suffit', () {
+    final roles = <String, RoleScores?>{
+      // Chargeur et Régularité en tête.
+      'Flambusard': const RoleScores(<double>[87.7, 86.6, 91, 94.6, 85.1, 94]),
+      // Ouvreur et Relais en tête.
+      'Écayon': const RoleScores(<double>[92, 80, 95, 70, 75, 90]),
+      'Carapuce': null,
+    };
+    List<String> apply(CollectionFilter f) => _names(filterAndSort(
+          _rows,
+          f,
+          CollectionSort.dex,
+          rolesOf: (e) => roles[e.speciesName],
+        ));
+    expect(
+      apply(const CollectionFilter(roles: <PokemonRole>{PokemonRole.charger})),
+      <String>['Flambusard'],
+    );
+    expect(
+      apply(const CollectionFilter(
+        roles: <PokemonRole>{PokemonRole.charger, PokemonRole.lead},
+      )),
+      <String>['Écayon', 'Flambusard'],
+    );
+    // Sans notes de rôle, rien ne passe.
+    expect(
+      _apply(const CollectionFilter(roles: <PokemonRole>{PokemonRole.lead})),
+      isEmpty,
+    );
+    const f = CollectionFilter(roles: <PokemonRole>{PokemonRole.lead});
+    expect(f.activeCount, 1);
+    expect(f.copyWith(maxRank: 1).roles, <PokemonRole>{PokemonRole.lead});
+    expect(f.copyWith(roles: const <PokemonRole>{}).activeCount, 0);
   });
 
   test('filtre de type : au moins un des types choisis', () {

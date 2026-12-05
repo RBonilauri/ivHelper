@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/meta.dart';
 import '../core/moves.dart';
 import '../core/poke_type.dart';
+import '../core/roles.dart';
 import '../core/species_repository.dart';
 import '../state/meta_controller.dart';
 import 'format.dart';
@@ -94,6 +95,7 @@ class _MetaScreenState extends State<MetaScreen> {
   Set<PokeType> _types = const <PokeType>{};
   Set<PokeType> _moveTypes = const <PokeType>{};
   bool _ownedOnly = false;
+  Set<PokemonRole> _roles = const <PokemonRole>{};
 
   /// Vrai pour afficher les coupes de la Ligue de combat au lieu des ligues.
   bool _cupMode = false;
@@ -204,6 +206,7 @@ class _MetaScreenState extends State<MetaScreen> {
               query: _filter,
               types: _types,
               moveTypes: _moveTypes,
+              roles: _roles,
               keep: _ownedOnly ? (e) => ownedRank(e) != null : null,
             );
             return Column(
@@ -452,6 +455,17 @@ class _MetaScreenState extends State<MetaScreen> {
           selected: _moveTypes,
           onChanged: (s) => setState(() => _moveTypes = s),
         ),
+        if (league.any((e) => e.roles != null)) ...<Widget>[
+          const SizedBox(height: 4),
+          RoleFilterRow(
+            keyPrefix: 'meta-role',
+            infoKey: 'info-meta-role-filter',
+            boardLabel: cup == null ? _board.label : cup.title,
+            counts: roleCounts(<RoleScores?>[for (final e in league) e.roles]),
+            selected: _roles,
+            onChanged: (s) => setState(() => _roles = s),
+          ),
+        ],
         if (empty)
           Padding(
             padding: const EdgeInsets.all(24),

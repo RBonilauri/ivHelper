@@ -41,6 +41,13 @@ class CollectionMetaLink {
     return league == null ? null : entryFor(entry, league)?.rank;
   }
 
+  /// Notes de rôle PvPoke de [entry] dans la méta de la ligue de son tag, ou
+  /// `null` (ligue mini, méta pas chargée, non classée).
+  RoleScores? rolesOf(CollectionEntry entry) {
+    final league = MetaLeague.fromKey(entry.league.key);
+    return league == null ? null : entryFor(entry, league)?.roles;
+  }
+
   /// Meilleur rang des formes méga de [entry] dans la ligue méga de son tag,
   /// ou `null` (aucune forme méga, ligue mini, non classée).
   int? megaRankOf(CollectionEntry entry) {
