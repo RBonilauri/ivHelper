@@ -115,7 +115,7 @@ class CollectionController extends ChangeNotifier {
   final List<CollectionEntry> _entries = <CollectionEntry>[];
   final Map<String, RankTable> _tables = <String, RankTable>{};
   CollectionFilter _filter = const CollectionFilter();
-  CollectionSort _sort = CollectionSort.rank;
+  CollectionSort _sort = CollectionSort.dex;
   CollectionView _view = CollectionView.list;
   bool _disposed = false;
   int _counter = 0;

@@ -141,6 +141,12 @@ void main() {
     expect(e.size, PokeSize.xxs);
   });
 
+  test('tri par Pokédex par défaut, en tête du menu', () {
+    final c = _controller(MemorySettingsStore());
+    expect(c.sort, CollectionSort.dex);
+    expect(CollectionSort.values.first, CollectionSort.dex);
+  });
+
   test('filtres, suppression et affichage', () {
     final c = _controller(MemorySettingsStore());
     final e = c.add(_flambusard, _max, 51, const SaveOptions(league: League.ultra));
