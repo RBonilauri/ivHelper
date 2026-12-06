@@ -43,6 +43,7 @@ class BestTeamSheet extends StatefulWidget {
   const BestTeamSheet({
     super.key,
     required this.meta,
+    required this.board,
     required this.rows,
     required this.repository,
     required this.moves,
@@ -50,6 +51,9 @@ class BestTeamSheet extends StatefulWidget {
 
   /// Méta PvPoke.
   final MetaController meta;
+
+  /// Ligue du team builder (avec ou sans méga ; pas de méta en Mini).
+  final MetaLeague board;
 
   /// Toute la collection.
   final List<CollectionRow> rows;
@@ -65,9 +69,6 @@ class BestTeamSheet extends StatefulWidget {
 }
 
 class _BestTeamSheetState extends State<BestTeamSheet> {
-  /// Ligue choisie (avec ou sans méga ; pas de méta en Mini).
-  MetaLeague _board = MetaLeague.great;
-
   /// Nombre d'adversaires du haut de la méta pris en compte.
   int _top = 50;
 
@@ -164,7 +165,7 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
     );
     if (key == null || !mounted) return;
     setState(() {
-      _imposed[_board] = <String>[
+      _imposed[widget.board] = <String>[
         for (final c in imposed) c.key,
         key,
       ];
@@ -173,7 +174,7 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
 
   void _removeImposed(List<TeamCandidate> imposed, TeamCandidate gone) {
     setState(() {
-      _imposed[_board] = <String>[
+      _imposed[widget.board] = <String>[
         for (final c in imposed)
           if (c.key != gone.key) c.key,
       ];
@@ -189,11 +190,11 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
         final data = widget.meta.data;
         final candidates = data == null
             ? const <TeamCandidate>[]
-            : _candidatesOf(data, _board);
-        final imposed = _imposedOf(_board, candidates);
+            : _candidatesOf(data, widget.board);
+        final imposed = _imposedOf(widget.board, candidates);
         final proposals = data == null
             ? const <TeamProposal>[]
-            : _proposals(data, _board, candidates, imposed);
+            : _proposals(data, widget.board, candidates, imposed);
         final imposedKeys = <String>{for (final c in imposed) c.key};
         // Toute la feuille défile d'un bloc : les puces du haut ne prennent
         // jamais la place des équipes.
@@ -220,20 +221,21 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: <Widget>[
-                  for (final l in MetaLeague.values)
-                    ChoiceChip(
-                      key: ValueKey<String>('best-league-${l.key}'),
-                      avatar:
-                          l.isMega ? const Icon(Icons.bolt, size: 18) : null,
-                      label: Text(l.label),
-                      selected: l == _board,
-                      onSelected: (_) => setState(() => _board = l),
-                    ),
-                ],
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Chip(
+                  avatar: Icon(
+                    widget.board.isMega
+                        ? Icons.bolt
+                        : Icons.emoji_events_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    'Ligue ${widget.board.label}',
+                    key: const ValueKey<String>('best-board'),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
             ),
             if (candidates.isNotEmpty)
@@ -285,7 +287,7 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
             else if (proposals.isEmpty)
               _Message(
                 'Il faut au moins trois espèces différentes tagguées en '
-                'ligue ${_board.league.label} dans ta collection.',
+                'ligue ${widget.board.league.label} dans ta collection.',
               )
             else
               for (var i = 0; i < proposals.length; i++)

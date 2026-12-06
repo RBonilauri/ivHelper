@@ -24,8 +24,8 @@ const String battleExplanation =
     'sinon les meilleurs IV de la ligue. Adversaires : la méta PvPoke de la '
     'ligue, attaques conseillées et meilleurs IV. Chaque case : ton Pokémon '
     'contre l\'adversaire, autant de boucliers de chaque côté ; note de 0 à '
-    '1000, au-dessus de 500 ton Pokémon gagne. La ligue est celle du bilan '
-    'du team builder, et les adversaires restent choisis.';
+    '1000, au-dessus de 500 ton Pokémon gagne. La ligue est celle choisie en '
+    'haut du team builder, et les adversaires restent choisis.';
 
 /// Nombre maximal d'adversaires.
 const int maxBattleOpponents = 3;
@@ -108,18 +108,23 @@ class _BattleScreenState extends State<BattleScreen> {
         if (s.species != null) s,
     ];
     final board = team.league ?? defaultTeamBoard(slots, collection);
-    final members = <BattleMember>[
-      for (final slot in slots)
-        if (slotMember(slot, board, data, collection) case final m
-            when m.fighter != null)
-          BattleMember(
-            m.shadow ? '${m.species} (Obscur)' : m.species,
-            m.fighter!,
-          ),
-    ];
+    final members = <BattleMember>[];
+    final memberSpecies = <Species?>[];
+    for (final slot in slots) {
+      final m = slotMember(slot, board, data, collection);
+      if (m.fighter == null) continue;
+      members.add(
+        BattleMember(
+          m.shadow ? '${m.species} (Obscur)' : m.species,
+          m.fighter!,
+        ),
+      );
+      memberSpecies.add(slot.species);
+    }
     final entries = data.leagues[board] ?? const <MetaEntry>[];
     final names = team.opponents;
     final opponents = <BattleMember>[];
+    final opponentSpecies = <Species?>[];
     final missing = <String>[];
     for (final name in names) {
       final entry = entries.where((e) => e.name == name).firstOrNull;
@@ -135,6 +140,9 @@ class _BattleScreenState extends State<BattleScreen> {
         missing.add(name);
       } else {
         opponents.add(BattleMember(name, fighter));
+        opponentSpecies.add(
+          collection.repository.findByName(entry!.species ?? entry.name),
+        );
       }
     }
     final byName = <String, MetaEntry>{
@@ -144,18 +152,41 @@ class _BattleScreenState extends State<BattleScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: <Widget>[
+        Row(
+          children: <Widget>[
+            Chip(
+              avatar: Icon(
+                board.isMega ? Icons.bolt : Icons.emoji_events_outlined,
+                size: 18,
+              ),
+              label: Text(
+                'Ligue ${board.label}',
+                key: const ValueKey<String>('battle-league'),
+              ),
+              visualDensity: VisualDensity.compact,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Se change en haut du team builder.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text('Ton équipe', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 4),
         Wrap(
           spacing: 6,
           runSpacing: 4,
           children: <Widget>[
-            for (final l in MetaLeague.values)
-              ChoiceChip(
-                key: ValueKey<String>('battle-league-${l.key}'),
+            for (final slot in slots)
+              Chip(
+                avatar: PokemonSprite(slot.species, size: 22),
+                label: Text(slot.species!.nameFr),
+                backgroundColor: typeTint(context, slot.species!.types),
                 visualDensity: VisualDensity.compact,
-                avatar: l.isMega ? const Icon(Icons.bolt, size: 16) : null,
-                label: Text(l.label),
-                selected: l == board,
-                onSelected: (_) => team.setLeague(l),
               ),
           ],
         ),
@@ -240,6 +271,8 @@ class _BattleScreenState extends State<BattleScreen> {
           _Matrix(
             members: members,
             opponents: opponents,
+            memberSpecies: memberSpecies,
+            opponentSpecies: opponentSpecies,
             shields: _shields,
           ),
       ],
@@ -440,11 +473,17 @@ class _Matrix extends StatelessWidget {
   const _Matrix({
     required this.members,
     required this.opponents,
+    required this.memberSpecies,
+    required this.opponentSpecies,
     required this.shields,
   });
 
   final List<BattleMember> members;
   final List<BattleMember> opponents;
+
+  /// Espèces (icônes), dans l'ordre de [members] et [opponents].
+  final List<Species?> memberSpecies;
+  final List<Species?> opponentSpecies;
   final int shields;
 
   @override
@@ -460,42 +499,67 @@ class _Matrix extends StatelessWidget {
             style: theme.textTheme.labelMedium,
           ),
         );
+    final results = <List<DuelResult>>[
+      for (final m in members)
+        <DuelResult>[
+          for (final o in opponents)
+            duelResult(m.fighter, o.fighter, shields: shields),
+        ],
+    ];
+    final wins = results
+        .expand((r) => r)
+        .where((r) => r.outcome == DuelOutcome.win)
+        .length;
+    final total = members.length * opponents.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Table(
-          columnWidths: const <int, TableColumnWidth>{
-            0: FlexColumnWidth(1.3),
-          },
-          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-          children: <TableRow>[
-            TableRow(
-              children: <Widget>[
-                const SizedBox.shrink(),
-                for (final o in opponents)
-                  name(o.name, align: TextAlign.center),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+            child: Table(
+              columnWidths: const <int, TableColumnWidth>{
+                0: FlexColumnWidth(1.3),
+              },
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+              children: <TableRow>[
+                TableRow(
+                  children: <Widget>[
+                    const SizedBox.shrink(),
+                    for (var j = 0; j < opponents.length; j++)
+                      Column(
+                        children: <Widget>[
+                          PokemonSprite(opponentSpecies[j], size: 34),
+                          name(opponents[j].name, align: TextAlign.center),
+                        ],
+                      ),
+                  ],
+                ),
+                for (var i = 0; i < members.length; i++)
+                  TableRow(
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          PokemonSprite(memberSpecies[i], size: 30),
+                          Expanded(child: name(members[i].name)),
+                        ],
+                      ),
+                      for (var j = 0; j < opponents.length; j++)
+                        _cell(context, i, j, results[i][j]),
+                    ],
+                  ),
               ],
             ),
-            for (var i = 0; i < members.length; i++)
-              TableRow(
-                children: <Widget>[
-                  name(members[i].name),
-                  for (var j = 0; j < opponents.length; j++)
-                    _cell(
-                      context,
-                      i,
-                      j,
-                      duelResult(
-                        members[i].fighter,
-                        opponents[j].fighter,
-                        shields: shields,
-                      ),
-                    ),
-                ],
-              ),
-          ],
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
+        Text(
+          'Ton équipe gagne $wins duel${wins > 1 ? 's' : ''} sur $total.',
+          key: const ValueKey<String>('battle-wins'),
+          style: theme.textTheme.titleSmall,
+        ),
+        const SizedBox(height: 4),
         Text(
           'Note de duel de 0 à 1000 (comme PvPoke) : au-dessus de 500, ton '
           'Pokémon gagne ; vert gagné, rouge perdu.',
