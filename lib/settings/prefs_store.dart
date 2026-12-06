@@ -13,6 +13,7 @@ class PrefsSettingsStore implements SettingsStore {
   static const String _modeKey = 'themeMode';
   static const String _scaleKey = 'fontScale';
   static const String _teamKey = 'team';
+  static const String _battleKey = 'battle';
   static const String _metaKey = 'meta';
   static const String _gameDataKey = 'gameData';
   static const String _collectionKey = 'collection';
@@ -40,6 +41,14 @@ class PrefsSettingsStore implements SettingsStore {
   @override
   Future<void> writeTeam(String value) async {
     await prefs.setString(_teamKey, value);
+  }
+
+  @override
+  Future<String?> readBattle() async => prefs.getString(_battleKey);
+
+  @override
+  Future<void> writeBattle(String value) async {
+    await prefs.setString(_battleKey, value);
   }
 
   @override

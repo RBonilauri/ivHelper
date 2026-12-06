@@ -20,6 +20,12 @@ abstract interface class SettingsStore {
   /// Enregistre l'équipe (JSON).
   Future<void> writeTeam(String value);
 
+  /// Lit les réglages de la simulation de combat (JSON), ou `null`.
+  Future<String?> readBattle();
+
+  /// Enregistre les réglages de la simulation de combat (JSON).
+  Future<void> writeBattle(String value);
+
   /// Lit la dernière méta téléchargée (JSON), ou `null`.
   Future<String?> readMeta();
 
@@ -74,6 +80,14 @@ class MemorySettingsStore implements SettingsStore {
 
   @override
   Future<void> writeTeam(String value) async => _team = value;
+
+  String? _battle;
+
+  @override
+  Future<String?> readBattle() async => _battle;
+
+  @override
+  Future<void> writeBattle(String value) async => _battle = value;
 
   @override
   Future<String?> readMeta() async => _meta;

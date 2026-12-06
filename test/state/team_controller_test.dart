@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ivhelper/core/meta.dart';
 import 'package:ivhelper/core/moves.dart';
 import 'package:ivhelper/core/poke_type.dart';
 import 'package:ivhelper/core/species_repository.dart';
@@ -57,6 +58,29 @@ void main() {
     expect(slot.charged1?.id, 'BRAVE_BIRD');
     expect(slot.charged2, isNull);
     expect(again.offenseOf(2)!.strugglesAgainst, <PokeType>[PokeType.rock]);
+  });
+
+  test('ligue et adversaires de la simulation gardés puis rechargés',
+      () async {
+    final store = MemorySettingsStore();
+    final c = _controller(store);
+    expect(c.league, isNull);
+    expect(c.opponents, isEmpty);
+    c
+      ..setLeague(MetaLeague.ultra)
+      ..setOpponents(<String>['Feunard', 'Altaria']);
+    expect(c.league, MetaLeague.ultra);
+    expect(c.opponents, <String>['Feunard', 'Altaria']);
+    final reloaded = _controller(store);
+    await reloaded.load();
+    expect(reloaded.league, MetaLeague.ultra);
+    expect(reloaded.opponents, <String>['Feunard', 'Altaria']);
+    // Retour à la ligue par défaut.
+    reloaded.setLeague(null);
+    final again = _controller(store);
+    await again.load();
+    expect(again.league, isNull);
+    expect(again.opponents, <String>['Feunard', 'Altaria']);
   });
 
   test('une sauvegarde illisible est ignorée', () async {

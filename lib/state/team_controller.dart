@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/meta.dart';
 import '../core/moves.dart';
 import '../core/species_repository.dart';
 import '../core/team_analysis.dart';
@@ -218,10 +219,70 @@ class TeamController extends ChangeNotifier {
     _changed();
   }
 
+  MetaLeague? _league;
+  List<String> _opponents = const <String>[];
+
+  /// Ligue choisie pour le bilan et la simulation, partagée entre les deux
+  /// (`null` : celle par défaut).
+  MetaLeague? get league => _league;
+
+  /// Adversaires de la simulation (noms de la méta), gardés d'une visite à
+  /// l'autre.
+  List<String> get opponents => _opponents;
+
+  /// Choisit la ligue du bilan et de la simulation.
+  void setLeague(MetaLeague? league) {
+    if (league == _league) return;
+    _league = league;
+    _battleChanged();
+  }
+
+  /// Remplace les adversaires de la simulation.
+  void setOpponents(List<String> names) {
+    _opponents = List<String>.unmodifiable(names);
+    _battleChanged();
+  }
+
+  void _battleChanged() {
+    notifyListeners();
+    unawaited(
+      store.writeBattle(
+        jsonEncode(<String, Object?>{
+          'league': _league?.key,
+          'opponents': _opponents,
+        }),
+      ),
+    );
+  }
+
+  /// Relit la ligue et les adversaires de la simulation.
+  Future<void> _loadBattle() async {
+    final raw = await store.readBattle();
+    if (raw == null || _disposed) return;
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      return;
+    }
+    if (decoded is! Map<String, dynamic>) return;
+    final key = decoded['league'];
+    _league = MetaLeague.values.where((l) => l.key == key).firstOrNull;
+    final names = decoded['opponents'];
+    _opponents = names is List<dynamic>
+        ? List<String>.unmodifiable(names.whereType<String>())
+        : const <String>[];
+  }
+
   /// Recharge l'équipe enregistrée ; ignore une sauvegarde illisible.
   Future<void> load() async {
+    await _loadBattle();
     final raw = await store.readTeam();
-    if (raw == null || _disposed) return;
+    if (_disposed) return;
+    if (raw == null) {
+      notifyListeners();
+      return;
+    }
     final Object? decoded;
     try {
       decoded = jsonDecode(raw);
