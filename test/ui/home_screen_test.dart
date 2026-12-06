@@ -590,22 +590,24 @@ void main() {
 
     final superRow = find.textContaining('Super · rang');
     final hyperRow = find.textContaining('Hyper · rang');
+    // Seulement les Pokémon de la ligue du team builder (Super par défaut).
     expect(superRow, findsOneWidget);
-    expect(hyperRow, findsOneWidget);
-    // Ligue : Toutes, Super, Hyper, Master.
-    for (final key in <String>['all', 'great', 'ultra', 'master']) {
-      expect(
-        find.byKey(ValueKey<String>('import-league-$key')),
-        findsOneWidget,
-      );
-    }
-    await tester.tap(find.byKey(const ValueKey<String>('import-league-ultra')));
+    expect(hyperRow, findsNothing);
+    expect(find.byKey(const ValueKey<String>('import-league-ultra')), findsNothing);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey<String>('import-board')))
+          .data,
+      'Ligue Super',
+    );
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('team-league-ultra')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importer de ma collection').first);
     await tester.pumpAndSettle();
     expect(superRow, findsNothing);
     expect(hyperRow, findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey<String>('import-league-all')));
-    await tester.pumpAndSettle();
-    expect(superRow, findsOneWidget);
 
     // Recherche dans le nom (accents et majuscules ignorés).
     final search = find.descendant(
@@ -614,10 +616,10 @@ void main() {
     );
     await tester.enterText(search, 'FLAMB');
     await tester.pumpAndSettle();
-    expect(superRow, findsOneWidget);
+    expect(hyperRow, findsOneWidget);
     await tester.enterText(search, 'altaria');
     await tester.pumpAndSettle();
-    expect(superRow, findsNothing);
+    expect(hyperRow, findsNothing);
     expect(find.byKey(const ValueKey<String>('import-empty')), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();

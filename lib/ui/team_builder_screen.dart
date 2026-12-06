@@ -75,71 +75,72 @@ class TeamBuilderScreen extends StatelessWidget {
       body: SafeArea(
         child: ListenableBuilder(
           listenable: team,
-          builder: (context, _) => ListView(
-            padding: const EdgeInsets.all(16),
-            children: <Widget>[
-              if (meta != null) ...<Widget>[
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        key: const ValueKey<String>('best-team'),
-                        onPressed: () => _openBestTeam(context, meta),
-                        icon: const Icon(Icons.auto_awesome),
-                        label: const Text('Ma meilleure équipe'),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const InfoButton(
-                      bestTeamExplanation,
-                      key: ValueKey<String>('info-best-team'),
-                    ),
+          builder: (context, _) {
+            final board = team.league ??
+                defaultTeamBoard(
+                  <TeamSlot>[
+                    for (final s in team.slots)
+                      if (s.species != null) s,
                   ],
+                  collection,
+                );
+            return Column(
+              children: <Widget>[
+                _TeamHeader(
+                  board: board,
+                  onLeague: team.setLeague,
+                  onBestTeam: meta == null
+                      ? null
+                      : () => _openBestTeam(context, meta, board),
+                  onBattle: meta == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => BattleScreen(
+                                team: team,
+                                collection: collection,
+                                meta: meta,
+                              ),
+                            ),
+                          ),
                 ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    key: const ValueKey<String>('battle-open'),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => BattleScreen(
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    children: <Widget>[
+                      for (var i = 0; i < TeamController.size; i++) ...<Widget>[
+                        _SlotCard(
                           team: team,
                           collection: collection,
+                          index: i,
+                          board: board,
+                          openPokemon: openPokemon,
                           meta: meta,
                         ),
+                        const SizedBox(height: 12),
+                      ],
+                      _SummaryCard(
+                        team: team,
+                        collection: collection,
+                        meta: meta,
+                        openPokemon: openPokemon,
                       ),
-                    ),
-                    icon: const Icon(Icons.sports_mma),
-                    label: const Text('Simuler un combat'),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
               ],
-              for (var i = 0; i < TeamController.size; i++) ...<Widget>[
-                _SlotCard(
-                  team: team,
-                  collection: collection,
-                  index: i,
-                  openPokemon: openPokemon,
-                  meta: meta,
-                ),
-                const SizedBox(height: 12),
-              ],
-              _SummaryCard(
-                team: team,
-                collection: collection,
-                meta: meta,
-                openPokemon: openPokemon,
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
   }
 
-  Future<void> _openBestTeam(BuildContext context, MetaController meta) async {
+  Future<void> _openBestTeam(
+    BuildContext context,
+    MetaController meta,
+    MetaLeague board,
+  ) async {
     unawaited(meta.ensureLoaded());
     final pick = await showModalBottomSheet<TeamProposal>(
       context: context,
@@ -148,6 +149,7 @@ class TeamBuilderScreen extends StatelessWidget {
       useSafeArea: true,
       builder: (context) => BestTeamSheet(
         meta: meta,
+        board: board,
         rows: collection.visibleRowsUnfiltered,
         repository: collection.repository,
         moves: collection.moves,
@@ -177,11 +179,111 @@ class TeamBuilderScreen extends StatelessWidget {
   }
 }
 
+/// Haut du team builder, fixe : la ligue de toute la page (import, rôles,
+/// meilleure équipe, pires adversaires, simulation) et les deux actions.
+class _TeamHeader extends StatelessWidget {
+  const _TeamHeader({
+    required this.board,
+    required this.onLeague,
+    required this.onBestTeam,
+    required this.onBattle,
+  });
+
+  final MetaLeague board;
+  final ValueChanged<MetaLeague> onLeague;
+
+  /// Ouvre « Ma meilleure équipe », ou `null` sans méta.
+  final VoidCallback? onBestTeam;
+
+  /// Ouvre la simulation, ou `null` sans méta.
+  final VoidCallback? onBattle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      key: const ValueKey<String>('team-header'),
+      color: theme.colorScheme.surface,
+      elevation: 1,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Column(
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: SegmentedButton<MetaLeague>(
+                    key: const ValueKey<String>('team-league'),
+                    showSelectedIcon: false,
+                    segments: <ButtonSegment<MetaLeague>>[
+                      for (final l in MetaLeague.bases)
+                        ButtonSegment<MetaLeague>(
+                          value: l,
+                          label: Text(
+                            l.label,
+                            key: ValueKey<String>('team-league-${l.key}'),
+                          ),
+                        ),
+                    ],
+                    selected: <MetaLeague>{board.base},
+                    onSelectionChanged: (s) =>
+                        onLeague(board.isMega ? s.first.mega : s.first),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilterChip(
+                  key: const ValueKey<String>('team-league-mega'),
+                  avatar: const Icon(Icons.bolt, size: 18),
+                  label: const Text('Méga'),
+                  showCheckmark: false,
+                  selected: board.isMega,
+                  tooltip: 'Ligue méga (méga-évolutions admises)',
+                  onSelected: (on) =>
+                      onLeague(on ? board.base.mega : board.base),
+                ),
+              ],
+            ),
+            if (onBestTeam != null || onBattle != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      key: const ValueKey<String>('best-team'),
+                      onPressed: onBestTeam,
+                      icon: const Icon(Icons.auto_awesome, size: 20),
+                      label: const Text('Meilleure équipe'),
+                    ),
+                  ),
+                  const InfoButton(
+                    bestTeamExplanation,
+                    key: ValueKey<String>('info-best-team'),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const ValueKey<String>('battle-open'),
+                      onPressed: onBattle,
+                      icon: const Icon(Icons.sports_mma, size: 20),
+                      label: const Text('Simuler'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _SlotCard extends StatelessWidget {
   const _SlotCard({
     required this.team,
     required this.collection,
     required this.index,
+    required this.board,
     this.openPokemon,
     this.meta,
   });
@@ -190,29 +292,28 @@ class _SlotCard extends StatelessWidget {
   final CollectionController collection;
   final int index;
 
+  /// Ligue du team builder (rôles, import).
+  final MetaLeague board;
+
   /// Méta PvPoke, pour les rôles du Pokémon (ou `null`).
   final MetaController? meta;
 
-  /// Rôles du Pokémon de l'emplacement dans la ligue de son tag s'il vient de
-  /// la collection, sinon en Super ; `null` hors méta.
+  /// Rôles du Pokémon de l'emplacement dans la ligue du team builder ;
+  /// `null` hors méta.
   (RoleScores, String)? _roles() {
     final species = team.slots[index].species;
     final data = meta?.data;
     if (species == null || data == null) return null;
     final id = team.slots[index].collectionId;
     final row = id == null ? null : collection.rowOf(id);
-    final league = row == null
-        ? MetaLeague.great
-        : MetaLeague.fromKey(row.entry.league.key);
-    if (league == null) return null;
     final roles = data
         .entryFor(
           species.nameFr,
-          league,
+          board,
           shadow: row?.entry.shadow == ShadowState.shadow,
         )
         ?.roles;
-    return roles == null ? null : (roles, league.label);
+    return roles == null ? null : (roles, board.label);
   }
 
   /// Ouvre la fiche Pokémon, ou `null` (bouton absent).
@@ -225,9 +326,19 @@ class _SlotCard extends StatelessWidget {
     final species = slot.species;
     final defense = team.defenseOf(index);
     final offense = team.offenseOf(index);
+    final types = species?.types ?? const <PokeType>[];
     return Card(
       key: ValueKey<String>('slot-$index'),
       margin: EdgeInsets.zero,
+      color: species == null ? null : typeTint(context, types),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: types.isEmpty
+              ? theme.colorScheme.outlineVariant
+              : typeColors[types.first]!.withValues(alpha: 0.6),
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -235,15 +346,42 @@ class _SlotCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                PokemonSprite(species, size: 44),
-                const SizedBox(width: 8),
-                Text('Pokémon ${index + 1}', style: theme.textTheme.titleMedium),
-                const Spacer(),
+                Container(
+                  width: 52,
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: theme.colorScheme.surface.withValues(alpha: 0.7),
+                  ),
+                  child: PokemonSprite(species, size: 46),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        species?.nameFr ?? 'Pokémon ${index + 1}',
+                        key: ValueKey<String>('slot-title-$index'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      if (species != null)
+                        Text(
+                          'Pokémon ${index + 1}',
+                          style: theme.textTheme.labelSmall,
+                        ),
+                    ],
+                  ),
+                ),
                 if (species != null) ...<Widget>[
                   for (final t in species.types)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(start: 4),
-                      child: TypeBadge(t, size: 28),
+                      child: TypeBadge(t, size: 26),
                     ),
                   if (openPokemon case final open?)
                     IconButton(
@@ -401,6 +539,7 @@ class _SlotCard extends StatelessWidget {
         rows: collection.visibleRowsUnfiltered,
         taken: taken,
         current: team.slots[index].collectionId,
+        league: board.league,
       ),
     );
     if (entry == null) return;
@@ -802,18 +941,22 @@ class _ChipLineState extends State<_ChipLine> {
   }
 }
 
-/// Feuille « Importer de ma collection » : recherche dans le nom et choix de
-/// la ligue (Toutes, Super, Hyper, Master), par ordre alphabétique.
+/// Feuille « Importer de ma collection » : les Pokémon tagués dans la ligue
+/// du team builder, avec recherche dans le nom, par ordre alphabétique.
 class _ImportSheet extends StatefulWidget {
   const _ImportSheet({
     required this.rows,
     required this.taken,
     required this.current,
+    required this.league,
   });
 
   final List<CollectionRow> rows;
   final Set<String> taken;
   final String? current;
+
+  /// Ligue du team builder : seuls ses Pokémon sont proposés.
+  final League league;
 
   @override
   State<_ImportSheet> createState() => _ImportSheetState();
@@ -821,20 +964,13 @@ class _ImportSheet extends StatefulWidget {
 
 class _ImportSheetState extends State<_ImportSheet> {
   String _query = '';
-  League? _league;
-
-  static const List<League> _leagues = <League>[
-    League.great,
-    League.ultra,
-    League.master,
-  ];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final rows = filterAndSort(
       widget.rows,
-      CollectionFilter(query: _query, league: _league),
+      CollectionFilter(query: _query, league: widget.league),
       CollectionSort.name,
     );
     return Column(
@@ -843,9 +979,23 @@ class _ImportSheetState extends State<_ImportSheet> {
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Text(
-            'Importer de ma collection',
-            style: theme.textTheme.titleMedium,
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  'Importer de ma collection',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              Chip(
+                avatar: const Icon(Icons.emoji_events_outlined, size: 18),
+                label: Text(
+                  'Ligue ${widget.league.label}',
+                  key: const ValueKey<String>('import-board'),
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
           ),
         ),
         if (widget.rows.isEmpty)
@@ -859,7 +1009,7 @@ class _ImportSheetState extends State<_ImportSheet> {
           )
         else ...<Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: SearchField(
               key: const ValueKey<String>('import-search'),
               label: 'Rechercher un Pokémon',
@@ -867,29 +1017,13 @@ class _ImportSheetState extends State<_ImportSheet> {
               onChanged: (v) => setState(() => _query = v),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: <Widget>[
-                for (final l in <League?>[null, ..._leagues])
-                  ChoiceChip(
-                    key: ValueKey<String>('import-league-${l?.key ?? 'all'}'),
-                    label: Text(l?.label ?? 'Toutes'),
-                    showCheckmark: false,
-                    selected: _league == l,
-                    onSelected: (_) => setState(() => _league = l),
-                  ),
-              ],
-            ),
-          ),
           if (rows.isEmpty)
             Padding(
               key: const ValueKey<String>('import-empty'),
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               child: Text(
-                'Aucun Pokémon ne correspond.',
+                'Aucun Pokémon tagué en ligue ${widget.league.label} ne '
+                'correspond. La ligue se choisit en haut du team builder.',
                 style: theme.textTheme.bodyMedium,
               ),
             )
@@ -1034,28 +1168,12 @@ class _ThreatsSectionState extends State<_ThreatsSection> {
           color: _bad,
           count: threats.length,
           children: <Widget>[
-            SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  for (final l in MetaLeague.values)
-                    ChoiceChip(
-                      key: ValueKey<String>('threat-league-${l.key}'),
-                      visualDensity: VisualDensity.compact,
-                      avatar:
-                          l.isMega ? const Icon(Icons.bolt, size: 16) : null,
-                      label: Text(l.label),
-                      selected: l == board,
-                      onSelected: (_) => widget.team.setLeague(l),
-                    ),
-                  const InfoButton(
-                    threatsExplanation,
-                    key: ValueKey<String>('info-threats'),
-                  ),
-                ],
+            // La ligue est celle choisie en haut du team builder.
+            const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: InfoButton(
+                threatsExplanation,
+                key: ValueKey<String>('info-threats'),
               ),
             ),
             if (message != null)
