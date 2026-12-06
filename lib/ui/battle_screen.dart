@@ -387,7 +387,7 @@ class _OpponentPickerState extends State<_OpponentPicker> {
                     color: theme.colorScheme.surface.withValues(alpha: 0.7),
                   ),
                   child: PokemonSprite(
-                    widget.repository.findByName(e.species),
+                    widget.repository.findByName(e.species ?? e.name),
                     size: 40,
                   ),
                 ),
