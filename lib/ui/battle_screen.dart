@@ -502,8 +502,8 @@ class _OpponentPickerState extends State<_OpponentPicker> {
                   subtitle: Text(
                     taken
                         ? 'Déjà choisi'
-                        : '${e.fast.name} · '
-                            '${e.charged.map((c) => c.name).join(' · ')}',
+                        : '${e.fast.nameFr} · '
+                            '${e.charged.map((c) => c.nameFr).join(' · ')}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
