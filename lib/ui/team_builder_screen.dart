@@ -19,6 +19,7 @@ import 'format.dart';
 import 'move_label.dart';
 import 'pokemon_screen.dart';
 import 'pokemon_sprite.dart';
+import 'battle_screen.dart';
 import 'best_team_sheet.dart';
 import 'search_field.dart';
 import 'type_badge.dart';
@@ -94,6 +95,24 @@ class TeamBuilderScreen extends StatelessWidget {
                       key: ValueKey<String>('info-best-team'),
                     ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey<String>('battle-open'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => BattleScreen(
+                          team: team,
+                          collection: collection,
+                          meta: meta,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.sports_mma),
+                    label: const Text('Simuler un combat'),
+                  ),
                 ),
                 const SizedBox(height: 12),
               ],
@@ -1000,7 +1019,7 @@ class _ThreatsSectionState extends State<_ThreatsSection> {
             ? const <TeamCandidate>[]
             : <TeamCandidate>[
                 for (final s in slots)
-                  _member(s, board, data, collection),
+                  slotMember(s, board, data, collection),
               ];
         final threats = data == null || foes.isEmpty
             ? const <TeamThreat>[]
@@ -1092,25 +1111,6 @@ class _ThreatsSectionState extends State<_ThreatsSection> {
     return () => open(context, species);
   }
 
-  static TeamCandidate _member(
-    TeamSlot slot,
-    MetaLeague board,
-    MetaSnapshot data,
-    CollectionController collection,
-  ) {
-    final id = slot.collectionId;
-    final entry = id == null ? null : collection.rowOf(id)?.entry;
-    return threatMember(
-      slot.species!,
-      board,
-      data,
-      collection.moves,
-      chosen: slot.moves,
-      iv: entry?.iv,
-      maxLevel: entry?.maxLevel ?? 50,
-      shadow: entry?.shadow == ShadowState.shadow,
-    );
-  }
 }
 
 class _ThreatRow extends StatelessWidget {
@@ -1184,4 +1184,27 @@ class _ThreatRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Membre de l'emplacement [slot] dans [board] : attaques choisies (sinon
+/// celles de la méta, sinon probables), IV de la collection s'il en vient
+/// (sinon rang 1 de la ligue).
+TeamCandidate slotMember(
+  TeamSlot slot,
+  MetaLeague board,
+  MetaSnapshot data,
+  CollectionController collection,
+) {
+  final id = slot.collectionId;
+  final entry = id == null ? null : collection.rowOf(id)?.entry;
+  return threatMember(
+    slot.species!,
+    board,
+    data,
+    collection.moves,
+    chosen: slot.moves,
+    iv: entry?.iv,
+    maxLevel: entry?.maxLevel ?? 50,
+    shadow: entry?.shadow == ShadowState.shadow,
+  );
 }

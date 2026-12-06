@@ -7,6 +7,8 @@ import 'poke_type.dart';
 import 'species_repository.dart';
 import 'stats.dart';
 
+part 'team_battle.dart';
+
 /// Bonus de dégâts des combats de dresseurs (valeur du jeu, reprise de
 /// PvPoke).
 const double pvpDamageBonus = 1.2999999523162842;
