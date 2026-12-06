@@ -965,9 +965,6 @@ class _ThreatsSection extends StatefulWidget {
 }
 
 class _ThreatsSectionState extends State<_ThreatsSection> {
-  /// Ligue choisie, ou `null` pour celle par défaut.
-  MetaLeague? _picked;
-
   /// Adversaires prêts pour les duels, par méta et ligue (coûteux).
   final Map<String, List<Fighter?>> _fighters = <String, List<Fighter?>>{};
 
@@ -977,27 +974,6 @@ class _ThreatsSectionState extends State<_ThreatsSection> {
     unawaited(widget.meta.ensureLoaded());
   }
 
-  /// Ligue des Pokémon importés s'ils en ont tous la même (sinon Super),
-  /// en version méga si l'équipe a une méga.
-  MetaLeague _defaultBoard(List<TeamSlot> slots) {
-    MetaLeague? tagged;
-    var same = true;
-    for (final s in slots) {
-      final id = s.collectionId;
-      if (id == null) continue;
-      final league = widget.collection.rowOf(id)?.entry.league;
-      final board = league == null ? null : metaLeagueOf(league);
-      if (board == null) continue;
-      if (tagged == null) {
-        tagged = board;
-      } else if (tagged != board) {
-        same = false;
-      }
-    }
-    final board = same && tagged != null ? tagged : MetaLeague.great;
-    final hasMega = slots.any((s) => s.species?.isMega ?? false);
-    return hasMega ? board.mega : board;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1009,7 +985,8 @@ class _ThreatsSectionState extends State<_ThreatsSection> {
           for (final s in widget.team.slots)
             if (s.species != null) s,
         ];
-        final board = _picked ?? _defaultBoard(slots);
+        final board =
+            widget.team.league ?? defaultTeamBoard(slots, widget.collection);
         final data = widget.meta.data;
         final foes = data == null
             ? const <MetaEntry>[]
@@ -1072,7 +1049,7 @@ class _ThreatsSectionState extends State<_ThreatsSection> {
                           l.isMega ? const Icon(Icons.bolt, size: 16) : null,
                       label: Text(l.label),
                       selected: l == board,
-                      onSelected: (_) => setState(() => _picked = l),
+                      onSelected: (_) => widget.team.setLeague(l),
                     ),
                   const InfoButton(
                     threatsExplanation,
@@ -1207,4 +1184,29 @@ TeamCandidate slotMember(
     maxLevel: entry?.maxLevel ?? 50,
     shadow: entry?.shadow == ShadowState.shadow,
   );
+}
+
+/// Ligue des Pokémon importés s'ils en ont tous la même (sinon Super),
+/// en version méga si l'équipe a une méga.
+MetaLeague defaultTeamBoard(
+  List<TeamSlot> slots,
+  CollectionController collection,
+) {
+  MetaLeague? tagged;
+  var same = true;
+  for (final s in slots) {
+    final id = s.collectionId;
+    if (id == null) continue;
+    final league = collection.rowOf(id)?.entry.league;
+    final board = league == null ? null : metaLeagueOf(league);
+    if (board == null) continue;
+    if (tagged == null) {
+      tagged = board;
+    } else if (tagged != board) {
+      same = false;
+    }
+  }
+  final board = same && tagged != null ? tagged : MetaLeague.great;
+  final hasMega = slots.any((s) => s.species?.isMega ?? false);
+  return hasMega ? board.mega : board;
 }
