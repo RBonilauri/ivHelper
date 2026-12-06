@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/meta.dart';
 import '../core/moves.dart';
 import '../core/species_repository.dart';
 import '../core/team_analysis.dart';
@@ -217,6 +218,18 @@ class TeamController extends ChangeNotifier {
     );
     _changed();
   }
+
+  /// Ligue choisie pour le bilan et la simulation (`null` : par défaut).
+  MetaLeague? get league => null;
+
+  /// Adversaires de la simulation (noms de la méta).
+  List<String> get opponents => const <String>[];
+
+  /// Choisit la ligue du bilan et de la simulation.
+  void setLeague(MetaLeague? league) {}
+
+  /// Remplace les adversaires de la simulation.
+  void setOpponents(List<String> names) {}
 
   /// Recharge l'équipe enregistrée ; ignore une sauvegarde illisible.
   Future<void> load() async {

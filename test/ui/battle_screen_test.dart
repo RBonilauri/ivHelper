@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ivhelper/core/meta.dart';
 import 'package:ivhelper/core/moves.dart';
 import 'package:ivhelper/core/poke_type.dart';
 import 'package:ivhelper/core/species_repository.dart';
@@ -11,6 +12,7 @@ import 'package:ivhelper/state/meta_controller.dart';
 import 'package:ivhelper/state/team_controller.dart';
 import 'package:ivhelper/ui/battle_screen.dart';
 import 'package:ivhelper/ui/team_builder_screen.dart';
+import 'package:ivhelper/ui/type_badge.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_meta.dart';
@@ -176,15 +178,24 @@ void main() {
     expect(_key('battle-empty-opponents'), findsOneWidget);
   });
 
-  testWidgets('adversaires de la méta, matrice puis combat pas à pas',
-      (tester) async {
+  testWidgets('adversaires de la méta et matrice des duels', (tester) async {
     final (team, collection, meta) = await _setUp(tester);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: BattleScreen(team: team, collection: collection, meta: meta),
-      ),
-    );
-    await tester.pumpAndSettle();
+    Future<void> open() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BattleScreen(team: team, collection: collection, meta: meta),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    // Ni combat complet ni boucliers séparés : la matrice seule.
+    expect(_key('battle-pages'), findsNothing);
+    expect(_key('battle-tabs'), findsNothing);
+    expect(_key('battle-shields-a-2'), findsNothing);
+    expect(_key('battle-shields-b-2'), findsNothing);
+    expect(_key('battle-winner'), findsNothing);
 
     // Choix des adversaires dans la méta de la ligue, avec recherche.
     Future<void> add(String name, int rank) async {
@@ -202,6 +213,20 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // La liste est habillée comme la méta : couleur et types.
+    await tester.tap(_key('battle-add-opponent'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: _key('battle-pick-1'), matching: find.byType(TypeBadge)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _key('battle-pick-1'), matching: find.byType(Card)),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
     await add('Feunard', 1);
     expect(
       find.descendant(
@@ -211,43 +236,20 @@ void main() {
       findsOneWidget,
     );
     expect(_key('battle-empty-opponents'), findsNothing);
+    expect(team.opponents, <String>['Feunard']);
 
-    // Matrice : ton Pokémon contre chaque adversaire, note de duel.
+    // Matrice : ton Pokémon contre chaque adversaire, note de duel, avec
+    // 0, 1 ou 2 boucliers de chaque côté.
     final cell = int.parse(_text(tester, 'battle-cell-0-0'));
     expect(cell, inInclusiveRange(0, 1000));
     for (final s in <int>[0, 1, 2]) {
       expect(_key('battle-matrix-shields-$s'), findsOneWidget);
     }
-
-    // Deux vues qu'on fait glisser : matrice puis combat.
-    await tester.drag(_key('battle-pages'), const Offset(-600, 0));
+    await tester.tap(_key('battle-matrix-shields-0'));
     await tester.pumpAndSettle();
-    expect(_key('battle-winner'), findsOneWidget);
-    expect(_text(tester, 'battle-step-text'), 'Début : Tortank contre Feunard.');
-    expect(_text(tester, 'battle-step-count').startsWith('1 / '), isTrue);
-    await tester.tap(_key('battle-next'));
-    await tester.pumpAndSettle();
-    expect(_text(tester, 'battle-step-count').startsWith('2 / '), isTrue);
-    await tester.tap(_key('battle-prev'));
-    await tester.pumpAndSettle();
-    expect(_text(tester, 'battle-step-count').startsWith('1 / '), isTrue);
-    // Lecture jusqu'à la fin.
-    await tester.tap(_key('battle-play'));
-    for (var i = 0; i < 200; i++) {
-      await tester.pump(const Duration(milliseconds: 500));
-    }
-    expect(_text(tester, 'battle-step-text').startsWith('Fin : '), isTrue);
-    expect(_key('battle-hp-a-0'), findsOneWidget);
-    expect(_key('battle-hp-b-0'), findsOneWidget);
-
-    // Boucliers adverses : le combat repart du début.
-    await tester.tap(_key('battle-shields-b-0'));
-    await tester.pumpAndSettle();
-    expect(_text(tester, 'battle-step-count').startsWith('1 / '), isTrue);
+    expect(int.parse(_text(tester, 'battle-cell-0-0')), inInclusiveRange(0, 1000));
 
     // Trois adversaires au plus.
-    await tester.drag(_key('battle-pages'), const Offset(600, 0));
-    await tester.pumpAndSettle();
     await add('Léviator', 2);
     await add('Florizarre', 3);
     expect(_key('battle-opponent-2'), findsOneWidget);
@@ -265,10 +267,47 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(_key('battle-opponent-2'), findsNothing);
+    expect(team.opponents, <String>['Feunard', 'Florizarre']);
 
-    // Autre ligue : les adversaires absents de sa méta sont signalés.
+    // Les adversaires restent en quittant puis rouvrant la page.
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    await open();
+    expect(_key('battle-opponent-1'), findsOneWidget);
+
+    // Même ligue que le team builder, dans les deux sens.
     await tester.tap(_key('battle-league-ultra'));
     await tester.pumpAndSettle();
+    expect(team.league, MetaLeague.ultra);
     expect(_key('battle-missing'), findsOneWidget);
+    team.setLeague(MetaLeague.great);
+    await tester.pumpAndSettle();
+    expect(_key('battle-missing'), findsNothing);
+    expect(
+      tester.widget<ChoiceChip>(_key('battle-league-great')).selected,
+      isTrue,
+    );
+  });
+
+  testWidgets('la ligue choisie dans le bilan vaut pour la simulation',
+      (tester) async {
+    final (team, collection, meta) = await _setUp(tester);
+    tester.view.physicalSize = const Size(800, 5000);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeamBuilderScreen(team: team, collection: collection, meta: meta),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_key('threat-league-master'));
+    await tester.tap(_key('threat-league-master'));
+    await tester.pumpAndSettle();
+    expect(team.league, MetaLeague.master);
+    await tester.ensureVisible(_key('battle-open'));
+    await tester.tap(_key('battle-open'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<ChoiceChip>(_key('battle-league-master')).selected,
+      isTrue,
+    );
   });
 }
