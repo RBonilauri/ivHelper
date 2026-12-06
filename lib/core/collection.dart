@@ -314,11 +314,12 @@ class CollectionRow {
 
 /// Ordre d'affichage de la collection.
 enum CollectionSort {
+  /// Par numéro du Pokédex (par défaut, en tête du menu : demandé par
+  /// Pickles).
+  dex('Pokédex'),
+
   /// Par rang d'IV croissant.
   rank('Rang'),
-
-  /// Par numéro du Pokédex.
-  dex('Pokédex'),
 
   /// Par ordre alphabétique.
   name('Nom'),
