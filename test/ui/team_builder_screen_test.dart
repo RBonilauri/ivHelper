@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ivhelper/core/meta.dart';
 import 'package:ivhelper/core/collection.dart';
 import 'package:ivhelper/core/moves.dart';
 import 'package:ivhelper/core/poke_type.dart';
@@ -119,10 +120,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('best-team')));
     await tester.pumpAndSettle();
     expect(find.text('Couvre 100 % du top 3'), findsOneWidget);
-    // Les ligues méga sont proposées.
+    // La ligue est celle du team builder : plus de choix dans la feuille.
     expect(
       find.byKey(const ValueKey<String>('best-league-megaMaster')),
-      findsOneWidget,
+      findsNothing,
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey<String>('best-board'))).data,
+      'Ligue Super',
     );
     expect(find.text('3 adversaires contrés sur 3'), findsOneWidget);
     // Solidité de la couverture et explication du classement.
@@ -171,17 +176,6 @@ void main() {
     );
     expect(find.text('Couvre 100 % du top 3'), findsOneWidget);
 
-    // En Hyper, rien n'est tagué.
-    await tester.tap(find.byKey(const ValueKey<String>('best-league-ultra')));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Il faut au moins trois espèces différentes tagguées en '
-          'ligue Hyper dans ta collection.'),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const ValueKey<String>('best-league-great')));
-    await tester.pumpAndSettle();
-
     await tester.tap(find.byKey(const ValueKey<String>('best-use-0')));
     await tester.pumpAndSettle();
     expect(
@@ -193,6 +187,80 @@ void main() {
       <String?>[ids['Tortank'], ids['Simiabraz'], ids['Élekable']],
     );
     expect(team.slots[1].fast?.id, 'EMBER');
+
+    // En Hyper (choisi en haut du team builder), rien n'est tagué.
+    await tester.tap(find.byKey(const ValueKey<String>('team-league-ultra')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('best-team')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey<String>('best-board'))).data,
+      'Ligue Hyper',
+    );
+    expect(
+      find.text('Il faut au moins trois espèces différentes tagguées en '
+          'ligue Hyper dans ta collection.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('une seule ligue pour tout le team builder, méga comprise',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemorySettingsStore();
+    final collection = CollectionController(
+      repository: _repository,
+      moves: _moves,
+      store: store,
+    );
+    final team =
+        TeamController(repository: _repository, moves: _moves, store: store);
+    final meta = MetaController(
+      source: FakeMetaSource(local: _metaJson),
+      store: store,
+    );
+    await tester.runAsync(meta.ensureLoaded);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeamBuilderScreen(team: team, collection: collection, meta: meta),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Super par défaut, choix en haut de la page.
+    expect(team.league, isNull);
+    expect(find.byKey(const ValueKey<String>('team-league')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('team-league-master')));
+    await tester.pumpAndSettle();
+    expect(team.league, MetaLeague.master);
+    await tester.tap(find.byKey(const ValueKey<String>('team-league-mega')));
+    await tester.pumpAndSettle();
+    expect(team.league, MetaLeague.megaMaster);
+    await tester.tap(find.byKey(const ValueKey<String>('team-league-great')));
+    await tester.pumpAndSettle();
+    expect(team.league, MetaLeague.megaGreat);
+    await tester.tap(find.byKey(const ValueKey<String>('team-league-mega')));
+    await tester.pumpAndSettle();
+    expect(team.league, MetaLeague.great);
+    // Les deux actions côte à côte en haut.
+    expect(find.byKey(const ValueKey<String>('best-team')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('battle-open')), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey<String>('best-team'))).dy,
+      tester.getTopLeft(find.byKey(const ValueKey<String>('battle-open'))).dy,
+    );
+    // Carte d'un emplacement rempli : nom du Pokémon en titre.
+    team.setSpecies(0, _repository.findByName('Tortank'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey<String>('slot-title-0'))).data,
+      'Tortank',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey<String>('slot-title-1'))).data,
+      'Pokémon 2',
+    );
   });
 
   testWidgets('« Ma meilleure équipe » : imposer un ou deux Pokémon',
@@ -351,8 +419,13 @@ void main() {
       findsOneWidget,
     );
 
+    // Plus de choix de ligue dans la rubrique : celle du haut de la page.
+    expect(
+      find.byKey(const ValueKey<String>('threat-league-ultra')),
+      findsNothing,
+    );
     // Autre ligue : pas de méta Hyper dans ces données.
-    await tester.tap(find.byKey(const ValueKey<String>('threat-league-ultra')));
+    await tester.tap(find.byKey(const ValueKey<String>('team-league-ultra')));
     await tester.pumpAndSettle();
     expect(find.text('Pires adversaires (top 50 Hyper)'), findsOneWidget);
     expect(find.text('Pas de méta pour cette ligue.'), findsOneWidget);

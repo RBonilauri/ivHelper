@@ -274,40 +274,35 @@ void main() {
     await open();
     expect(_key('battle-opponent-1'), findsOneWidget);
 
-    // Même ligue que le team builder, dans les deux sens.
-    await tester.tap(_key('battle-league-ultra'));
+    // Bilan des duels gagnés.
+    expect(_text(tester, 'battle-wins').startsWith('Ton équipe gagne '), isTrue);
+
+    // Ligue du team builder, sans choix ici.
+    expect(_key('battle-league-ultra'), findsNothing);
+    expect(_text(tester, 'battle-league'), 'Ligue Super');
+    team.setLeague(MetaLeague.ultra);
     await tester.pumpAndSettle();
-    expect(team.league, MetaLeague.ultra);
+    expect(_text(tester, 'battle-league'), 'Ligue Hyper');
     expect(_key('battle-missing'), findsOneWidget);
     team.setLeague(MetaLeague.great);
     await tester.pumpAndSettle();
     expect(_key('battle-missing'), findsNothing);
-    expect(
-      tester.widget<ChoiceChip>(_key('battle-league-great')).selected,
-      isTrue,
-    );
   });
 
-  testWidgets('la ligue choisie dans le bilan vaut pour la simulation',
+  testWidgets('la ligue du team builder vaut pour la simulation',
       (tester) async {
     final (team, collection, meta) = await _setUp(tester);
-    tester.view.physicalSize = const Size(800, 5000);
     await tester.pumpWidget(
       MaterialApp(
         home: TeamBuilderScreen(team: team, collection: collection, meta: meta),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(_key('threat-league-master'));
-    await tester.tap(_key('threat-league-master'));
+    await tester.tap(_key('team-league-master'));
     await tester.pumpAndSettle();
     expect(team.league, MetaLeague.master);
-    await tester.ensureVisible(_key('battle-open'));
     await tester.tap(_key('battle-open'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<ChoiceChip>(_key('battle-league-master')).selected,
-      isTrue,
-    );
+    expect(_text(tester, 'battle-league'), 'Ligue Master');
   });
 }
