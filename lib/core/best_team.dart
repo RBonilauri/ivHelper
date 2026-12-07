@@ -75,10 +75,26 @@ class TeamCandidate {
   final List<String> losesTo;
 }
 
+/// Style de « Ma meilleure équipe ».
+enum TeamStyle {
+  /// Battre le plus d'adversaires possible.
+  offense('Offensive'),
+
+  /// Perdre le moins possible.
+  defense('Défensive');
+
+  const TeamStyle(this.label);
+
+  /// Libellé affiché.
+  final String label;
+}
+
 /// Équipe de trois proposée et ce qu'elle couvre du haut de la méta.
 class TeamProposal {
   /// Crée une proposition.
   const TeamProposal({
+    this.style = TeamStyle.offense,
+    this.exposed = 0,
     required this.members,
     required this.coverage,
     required this.covered,
@@ -89,6 +105,12 @@ class TeamProposal {
     this.sharedWeaknesses = const <PokeType>[],
     this.roles = const RoleAssignment(lead: 0, switcher: 1, closer: 2, fit: 0),
   });
+
+  /// Style qui a classé cette équipe.
+  final TeamStyle style;
+
+  /// Adversaires qui battent au moins deux membres.
+  final int exposed;
 
   /// Répartition des membres en ouvreur, relais et finisseur.
   final RoleAssignment roles;
@@ -190,6 +212,7 @@ List<TeamProposal> bestTeams(
   int count = 3,
   List<Fighter?>? opponentFighters,
   Set<String> imposed = const <String>{},
+  TeamStyle style = TeamStyle.offense,
 }) {
   final foes = opponents.take(top).toList();
   final n = foes.length;
