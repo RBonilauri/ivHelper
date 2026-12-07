@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../core/collection.dart';
+import '../core/duplicates.dart';
 import '../core/moves.dart';
 import '../core/rank_table.dart';
 import '../core/species_repository.dart';
@@ -224,13 +225,66 @@ class CollectionController extends ChangeNotifier {
       base,
       iv,
       maxLevel,
-      species.isMega && options.megaForms.isEmpty
-          ? options.withMegaForms(<String>[species.nameFr])
-          : options,
+      _optionsFor(species, options),
     );
     _entries.add(entry);
     _changed();
     return entry;
+  }
+
+  /// Options d'enregistrement de [species] : une méga est enregistrée sous
+  /// son espèce de base, avec sa forme cochée (sauf autre choix).
+  SaveOptions _optionsFor(Species species, SaveOptions options) =>
+      species.isMega && options.megaForms.isEmpty
+          ? options.withMegaForms(<String>[species.nameFr])
+          : options;
+
+  /// Entrée qui ressemble à [species] avec ces [iv], [maxLevel] et
+  /// [options] ([findDuplicate]), ou `null` : à vérifier avant [add].
+  DuplicateMatch? duplicateOf(
+    Species species,
+    Iv iv,
+    double maxLevel,
+    SaveOptions options,
+  ) {
+    final draft = _build(
+      'draft',
+      repository.baseOf(species),
+      iv,
+      maxLevel,
+      _optionsFor(species, options),
+    );
+    return findDuplicate(_entries, draft);
+  }
+
+  /// Complète l'entrée [id] avec les champs remplis de [options] (pour
+  /// [species]) : ses champs déjà remplis restent, son favori aussi.
+  void mergeInto(String id, Species species, SaveOptions options) {
+    final old = _entries.where((e) => e.id == id).firstOrNull;
+    if (old == null) return;
+    final extra = _optionsFor(species, options);
+    final charged = <String>[
+      if (old.chargedMove1 != null) old.chargedMove1!,
+      if (old.chargedMove2 != null) old.chargedMove2!,
+    ];
+    for (final c in <String?>[extra.chargedMove1, extra.chargedMove2]) {
+      if (c != null && !charged.contains(c)) charged.add(c);
+    }
+    update(
+      id,
+      SaveOptions(
+        league: old.league,
+        fastMove: old.fastMove ?? extra.fastMove,
+        chargedMove1: charged.isEmpty ? null : charged[0],
+        chargedMove2: charged.length < 2 ? null : charged[1],
+        shadow: old.shadow,
+        size: old.size == PokeSize.none ? extra.size : old.size,
+        lucky: old.lucky || extra.lucky,
+        shiny: old.shiny || extra.shiny,
+        costume: old.costume || extra.costume,
+        megaForms: <String>{...old.megaForms, ...extra.megaForms}.toList(),
+      ),
+    );
   }
 
   /// Remplace les options de l'entrée [id] ; le rang est recalculé.

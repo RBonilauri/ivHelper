@@ -19,6 +19,7 @@ import '../state/team_controller.dart';
 import '../state/update_controller.dart';
 import 'collection_detail_screen.dart';
 import 'collection_screen.dart';
+import 'duplicate_dialog.dart';
 import 'iv_bar.dart';
 import 'iv_logo.dart';
 import 'meta_screen.dart';
@@ -276,30 +277,72 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           megaForms: widget.repository.megasOf(base),
           initialMega: species.isMega ? species.nameFr : null,
           rankFor: (league) => _collection.rankFor(base, iv, maxLevel, league),
-          onSave: (options) {
-            final entry = _collection.add(species, iv, maxLevel, options);
-            messenger
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  duration: const Duration(seconds: 5),
-                  persist: false,
-                  content: Text(
-                    '${species.nameFr} ${iv.atk}/${iv.def}/${iv.sta} '
-                    'enregistré (${entry.league.label}, rang ${entry.rank})',
-                  ),
-                  action: SnackBarAction(
-                    label: 'Voir',
-                    onPressed: () {
-                      if (mounted) _goTab(_collectionTab);
-                    },
-                  ),
-                ),
-              );
-          },
+          onSave: (options) => unawaited(
+            _store(species, iv, maxLevel, options, messenger),
+          ),
         ),
       ),
     );
+  }
+
+  /// Enregistre [species] dans la collection ; s'il ressemble à une entrée
+  /// existante (mêmes champs, ou des infos en plus ou en moins), demande
+  /// d'abord quoi faire.
+  Future<void> _store(
+    Species species,
+    Iv iv,
+    double maxLevel,
+    SaveOptions options,
+    ScaffoldMessengerState messenger,
+  ) async {
+    final match = _collection.duplicateOf(species, iv, maxLevel, options);
+    if (match != null) {
+      // Laisser le menu d'enregistrement se fermer avant la fenêtre.
+      await Future<void>.value();
+      if (!mounted) return;
+      final name = widget.repository.baseOf(species).nameFr;
+      final choice = await confirmDuplicate(context, match, name: name);
+      if (!mounted) return;
+      switch (choice) {
+        case DuplicateChoice.cancel:
+          return;
+        case DuplicateChoice.update:
+          _collection.mergeInto(match.entry.id, species, options);
+          _savedBar(
+            messenger,
+            '$name ${iv.atk}/${iv.def}/${iv.sta} mis à jour '
+            '(${match.entry.league.label}, rang ${match.entry.rank})',
+          );
+          return;
+        case DuplicateChoice.saveAnyway:
+          break;
+      }
+    }
+    final entry = _collection.add(species, iv, maxLevel, options);
+    _savedBar(
+      messenger,
+      '${species.nameFr} ${iv.atk}/${iv.def}/${iv.sta} '
+      'enregistré (${entry.league.label}, rang ${entry.rank})',
+    );
+  }
+
+  /// Bandeau après un enregistrement, avec « Voir » vers la collection.
+  void _savedBar(ScaffoldMessengerState messenger, String text) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 5),
+          persist: false,
+          content: Text(text),
+          action: SnackBarAction(
+            label: 'Voir',
+            onPressed: () {
+              if (mounted) _goTab(_collectionTab);
+            },
+          ),
+        ),
+      );
   }
 
   /// Exporte le compte dans un fichier choisi par l'utilisateur.

@@ -21,6 +21,7 @@ import '../ui/format.dart';
 import '../ui/info_button.dart';
 import '../ui/iv_bar.dart';
 import '../ui/iv_logo.dart';
+import '../ui/duplicate_dialog.dart';
 import '../ui/save_pokemon_sheet.dart';
 import '../ui/search_field.dart';
 import 'overlay_services.dart';
@@ -231,19 +232,50 @@ class _OverlayHomeState extends State<OverlayHome> {
         megaForms: widget.repository.megasOf(species),
         rankFor: (league) =>
             _collection.rankFor(species, _iv, _maxLevel, league),
-        onSave: (options) {
-          final entry = _collection.add(species, _iv, _maxLevel, options);
-          messenger.showSnackBar(
-            SnackBar(
-              duration: const Duration(seconds: 3),
-              content: Text(
-                '${species.nameFr} enregistré '
-                '(${entry.league.label}, rang ${entry.rank})',
-              ),
-            ),
-          );
-        },
+        onSave: (options) =>
+            unawaited(_store(species, _iv, _maxLevel, options, messenger)),
       ),
+    );
+  }
+
+  /// Enregistre [species] ; s'il ressemble à une entrée de la collection,
+  /// demande d'abord quoi faire (comme sur l'accueil).
+  Future<void> _store(
+    Species species,
+    Iv iv,
+    double maxLevel,
+    SaveOptions options,
+    ScaffoldMessengerState messenger,
+  ) async {
+    void bar(String text) => messenger.showSnackBar(
+          SnackBar(duration: const Duration(seconds: 3), content: Text(text)),
+        );
+    final match = _collection.duplicateOf(species, iv, maxLevel, options);
+    if (match != null) {
+      // Laisser le menu d'enregistrement se fermer avant la fenêtre.
+      await Future<void>.value();
+      if (!mounted) return;
+      final choice =
+          await confirmDuplicate(context, match, name: species.nameFr);
+      if (!mounted) return;
+      switch (choice) {
+        case DuplicateChoice.cancel:
+          return;
+        case DuplicateChoice.update:
+          _collection.mergeInto(match.entry.id, species, options);
+          bar(
+            '${species.nameFr} mis à jour '
+            '(${match.entry.league.label}, rang ${match.entry.rank})',
+          );
+          return;
+        case DuplicateChoice.saveAnyway:
+          break;
+      }
+    }
+    final entry = _collection.add(species, iv, maxLevel, options);
+    bar(
+      '${species.nameFr} enregistré '
+      '(${entry.league.label}, rang ${entry.rank})',
     );
   }
 
