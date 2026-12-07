@@ -534,6 +534,72 @@ void main() {
     expect(find.byKey(const ValueKey<String>('update-banner')), findsNothing);
   });
 
+  testWidgets('enregistrer un doublon : confirmation, mise à jour ou '
+      'enregistrement quand même', (tester) async {
+    await _pumpApp(tester);
+    await tester.enterText(find.byType(TextField).first, 'Flambusard');
+    await tester.pumpAndSettle();
+    final dialog = find.byKey(const ValueKey<String>('duplicate-dialog'));
+
+    Future<void> save({bool costume = false}) async {
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+      if (costume) {
+        await tester.tap(find.text('Costume'));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.text('Enregistrer dans la collection'));
+      await tester.tap(find.text('Enregistrer dans la collection'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> count(int n) async {
+      await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
+      await tester.pumpAndSettle();
+      expect(find.text('$n Pokémon sur $n'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey<String>('nav-rank')));
+      await tester.pumpAndSettle();
+    }
+
+    await save();
+    expect(dialog, findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    // Identique : Annuler ou Enregistrer quand même.
+    await save();
+    expect(dialog, findsOneWidget);
+    expect(find.text('Déjà dans ta collection'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('duplicate-update')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('duplicate-save')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('duplicate-cancel')));
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    await count(1);
+
+    // Une info en plus : Mettre à jour complète celui de la collection.
+    await save(costume: true);
+    expect(dialog, findsOneWidget);
+    expect(find.textContaining('sans : costume'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('duplicate-update')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('mis à jour'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    await count(1);
+
+    // Une info en moins : prévenu, puis enregistré quand même.
+    await save();
+    expect(dialog, findsOneWidget);
+    expect(find.textContaining('avec en plus : costume'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('duplicate-update')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey<String>('duplicate-save')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    await count(2);
+  });
+
   testWidgets('importer un Pokémon de la collection dans l\'équipe, une fois',
       (tester) async {
     await _pumpApp(tester);

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../core/collection.dart';
+import '../core/duplicates.dart';
 import '../core/moves.dart';
 import '../core/rank_table.dart';
 import '../core/species_repository.dart';
@@ -232,6 +233,19 @@ class CollectionController extends ChangeNotifier {
     _changed();
     return entry;
   }
+
+  /// Entrée qui ressemble à [species] avec ces [iv], [maxLevel] et
+  /// [options], ou `null`.
+  DuplicateMatch? duplicateOf(
+    Species species,
+    Iv iv,
+    double maxLevel,
+    SaveOptions options,
+  ) =>
+      null;
+
+  /// Complète l'entrée [id] avec les champs remplis de [options].
+  void mergeInto(String id, Species species, SaveOptions options) {}
 
   /// Remplace les options de l'entrée [id] ; le rang est recalculé.
   void update(String id, SaveOptions options) {

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/core/collection.dart';
+import 'package:ivhelper/core/duplicates.dart';
 import 'package:ivhelper/core/moves.dart';
 import 'package:ivhelper/core/poke_type.dart';
 import 'package:ivhelper/core/species_repository.dart';
@@ -76,6 +77,76 @@ void main() {
     expect(little.level, 8);
     expect(master.rank, 1);
     expect(master.isRankOne, isTrue);
+  });
+
+  test('doublon avant enregistrement, puis mise à jour qui complète', () {
+    final c = _controller(MemorySettingsStore());
+    const iv = Iv(1, 15, 15);
+    expect(
+      c.duplicateOf(
+        _flambusard,
+        iv,
+        50,
+        const SaveOptions(league: League.great),
+      ),
+      isNull,
+    );
+    final first = c.add(
+      _flambusard,
+      iv,
+      50,
+      const SaveOptions(league: League.great, chargedMove1: 'BRAVE_BIRD'),
+    );
+    c.toggleFavorite(first.id);
+    // Même chose : identique.
+    expect(
+      c
+          .duplicateOf(
+            _flambusard,
+            iv,
+            50,
+            const SaveOptions(league: League.great, chargedMove1: 'BRAVE_BIRD'),
+          )
+          ?.kind,
+      DuplicateKind.same,
+    );
+    // Avec l'immédiate et shiny en plus : mise à jour proposée.
+    const richer = SaveOptions(
+      league: League.great,
+      fastMove: 'INCINERATE',
+      chargedMove1: 'BRAVE_BIRD',
+      shiny: true,
+    );
+    final m = c.duplicateOf(_flambusard, iv, 50, richer);
+    expect(m?.kind, DuplicateKind.richer);
+    expect(m?.entry.id, first.id);
+    c.mergeInto(first.id, _flambusard, richer);
+    expect(c.entries, hasLength(1));
+    final merged = c.entries.single;
+    expect(merged.id, first.id);
+    expect(merged.favorite, isTrue);
+    expect(merged.fastMove, 'INCINERATE');
+    expect(merged.chargedMove1, 'BRAVE_BIRD');
+    expect(merged.shiny, isTrue);
+    // Une méga se compare sous son espèce de base, forme cochée.
+    c.add(_megaX, iv, 50, const SaveOptions(league: League.master));
+    expect(
+      c
+          .duplicateOf(_megaX, iv, 50, const SaveOptions(league: League.master))
+          ?.kind,
+      DuplicateKind.same,
+    );
+    expect(
+      c
+          .duplicateOf(
+            _dracaufeu,
+            iv,
+            50,
+            const SaveOptions(league: League.master),
+          )
+          ?.kind,
+      DuplicateKind.poorer,
+    );
   });
 
   test('les doublons sont autorisés', () {

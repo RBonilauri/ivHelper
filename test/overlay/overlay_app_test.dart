@@ -119,6 +119,22 @@ void main() {
     expect(await store.readCollection(), contains('Nostenfer'));
     expect(await store.readCollection(), contains('"league":"ultra"'));
 
+    // Le même une deuxième fois : confirmation, Annuler n'ajoute rien.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer Nostenfer (Hyper)'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Enregistrer dans la collection'));
+    await tester.tap(find.text('Enregistrer dans la collection'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('duplicate-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('duplicate-cancel')));
+    await tester.pumpAndSettle();
+    expect(
+      '"species":"Nostenfer"'.allMatches((await store.readCollection())!).length,
+      1,
+    );
+
     await tester.tap(find.byTooltip('Réduire'));
     await tester.pumpAndSettle();
     expect(window.calls.last, 'bubble');
