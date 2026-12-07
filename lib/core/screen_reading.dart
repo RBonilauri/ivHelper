@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'collection.dart';
 import 'poke_type.dart';
 import 'species_repository.dart';
 import 'stats.dart';
@@ -90,10 +91,19 @@ class ScreenText {
     this.hpLabel,
     this.lucky = false,
     this.shadow = false,
+    this.purified = false,
+    this.size = PokeSize.none,
   });
 
   /// Vrai si la fiche dit « chanceux ».
   final bool lucky;
+
+  /// Vrai si la fiche montre l'attaque « Retour », que seuls les Pokémon
+  /// purifiés apprennent.
+  final bool purified;
+
+  /// Taille notable lue près du poids ou de la taille (XXS, XS, XL, XXL).
+  final PokeSize size;
 
   /// Vrai si la fiche propose « Purifier » : le Pokémon est obscur.
   final bool shadow;
