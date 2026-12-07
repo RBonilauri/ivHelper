@@ -1017,6 +1017,13 @@ void main() {
     final altaria = find.byKey(const ValueKey<String>('meta-2'));
     expect(flambusard, findsOneWidget);
     expect(altaria, findsOneWidget);
+    // Feu et Vol : fond en dégradé d'un type vers l'autre.
+    final ink = find.descendant(of: flambusard, matching: find.byType(Ink));
+    expect(ink, findsWidgets);
+    expect(
+      (tester.widget<Ink>(ink.first).decoration! as BoxDecoration).gradient,
+      isA<LinearGradient>(),
+    );
 
     // Filtres repliés par défaut : seule la recherche est visible.
     expect(find.byKey(const ValueKey<String>('meta-owned')), findsNothing);

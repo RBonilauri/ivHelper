@@ -155,3 +155,46 @@ Color typeTint(BuildContext context, List<PokeType> types) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return Color.lerp(scheme.surface, typeColors[types.first], dark ? 0.32 : 0.26)!;
 }
+
+/// Dégradé du premier type vers le second pour un double type, sinon `null`.
+Gradient? typeGradient(BuildContext context, List<PokeType> types) => null;
+
+/// Forme d'une carte teintée par type.
+ShapeBorder typeShape(
+  BuildContext context,
+  List<PokeType> types, {
+  required double radius,
+  BorderSide? side,
+}) =>
+    RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+
+/// Bordure arrondie peinte en dégradé.
+class GradientOutlineBorder extends RoundedRectangleBorder {
+  /// Crée la bordure.
+  const GradientOutlineBorder({
+    required this.gradient,
+    super.borderRadius,
+    this.width = 1,
+  });
+
+  /// Dégradé du trait.
+  final Gradient gradient;
+
+  /// Épaisseur du trait.
+  final double width;
+}
+
+/// Fond en dégradé des types sous [child] pour un double type.
+class TypeTinted extends StatelessWidget {
+  /// Crée le fond.
+  const TypeTinted({required this.types, required this.child, super.key});
+
+  /// Types du Pokémon.
+  final List<PokeType> types;
+
+  /// Contenu.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
