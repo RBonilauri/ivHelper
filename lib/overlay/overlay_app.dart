@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/collection.dart';
 import '../core/meta.dart';
 import '../core/moves.dart';
+import '../core/poke_type.dart';
 import '../core/power_up.dart';
 import '../core/rank_table.dart';
 import '../core/screen_reading.dart';
@@ -404,9 +405,10 @@ class _OverlayHomeState extends State<OverlayHome> {
                 ),
               ),
             if (scan != null)
-              Card(
+              TypeCard(
                 margin: const EdgeInsets.only(bottom: 8),
-                color: species == null ? null : typeTint(context, species.types),
+                types: species?.types ?? const <PokeType>[],
+                radius: 20,
                 child: Padding(
                   padding: const EdgeInsets.all(10),
                   child: Row(

@@ -602,19 +602,11 @@ class _MetaTile extends StatelessWidget {
     final theme = Theme.of(context);
     final score = entry.score;
     final owned = ownedRank;
-    final tint = entry.types.isEmpty
-        ? theme.colorScheme.outlineVariant
-        : typeColors[entry.types.first]!.withValues(alpha: 0.6);
-    return Card(
+    return TypeCard(
       key: ValueKey<String>('meta-${entry.rank}'),
       margin: const EdgeInsets.only(bottom: 8),
-      color: typeTint(context, entry.types),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: owned != null
-            ? const BorderSide(color: _owned, width: 3)
-            : BorderSide(color: tint),
-      ),
+      types: entry.types,
+      side: owned != null ? const BorderSide(color: _owned, width: 3) : null,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,

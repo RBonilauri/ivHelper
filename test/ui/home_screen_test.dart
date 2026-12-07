@@ -4,13 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ivhelper/app.dart';
-import 'package:ivhelper/ui/search_field.dart';
 import 'package:ivhelper/core/moves.dart';
 import 'package:ivhelper/core/poke_type.dart';
 import 'package:ivhelper/core/roles.dart';
 import 'package:ivhelper/core/species_repository.dart';
 import 'package:ivhelper/core/stats.dart';
 import 'package:ivhelper/settings/settings_controller.dart';
+import 'package:ivhelper/ui/search_field.dart';
+import 'package:ivhelper/ui/type_badge.dart';
 
 import '../support/fake_account_files.dart';
 import '../support/fake_meta.dart';
@@ -1017,6 +1018,13 @@ void main() {
     final altaria = find.byKey(const ValueKey<String>('meta-2'));
     expect(flambusard, findsOneWidget);
     expect(altaria, findsOneWidget);
+    // Feu et Vol : fond en dégradé d'un type vers l'autre.
+    final ink = find.descendant(of: flambusard, matching: find.byType(Ink));
+    expect(ink, findsWidgets);
+    expect(
+      (tester.widget<Ink>(ink.first).decoration! as BoxDecoration).gradient,
+      isA<LinearGradient>(),
+    );
 
     // Filtres repliés par défaut : seule la recherche est visible.
     expect(find.byKey(const ValueKey<String>('meta-owned')), findsNothing);
@@ -1422,7 +1430,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     final tiles = find.byWidgetPredicate(
-      (w) => w is Card && (w.key is ValueKey<String>) &&
+      (w) => w is TypeCard && (w.key is ValueKey<String>) &&
           (w.key! as ValueKey<String>).value.startsWith('collection-'),
     );
     await tester.scrollUntilVisible(

@@ -155,3 +155,218 @@ Color typeTint(BuildContext context, List<PokeType> types) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return Color.lerp(scheme.surface, typeColors[types.first], dark ? 0.32 : 0.26)!;
 }
+
+/// Deux types distincts d'un Pokémon à double type, sinon `null`.
+(PokeType, PokeType)? _dual(List<PokeType> types) =>
+    types.length > 1 && types[0] != types[1] ? (types[0], types[1]) : null;
+
+/// Couleur de bordure d'un type : sa couleur, à moitié transparente.
+Color _borderOf(PokeType type) => typeColors[type]!.withValues(alpha: 0.6);
+
+/// Fond d'un Pokémon à double type (1.3.12, demandé par Pickles) : dégradé du
+/// fond teinté du premier type ([typeTint]) vers celui du second, du coin
+/// haut gauche au coin bas droit. `null` pour un seul type.
+Gradient? typeGradient(BuildContext context, List<PokeType> types) {
+  final dual = _dual(types);
+  if (dual == null) return null;
+  return LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: <Color>[
+      typeTint(context, <PokeType>[dual.$1]),
+      typeTint(context, <PokeType>[dual.$2]),
+    ],
+  );
+}
+
+/// Forme d'une carte teintée par type, arrondie à [radius] : [side] si donné
+/// (bordure dorée d'un rang 1, jaune d'un Pokémon possédé), sinon une bordure
+/// en dégradé des deux types, sinon de la couleur du type.
+ShapeBorder typeShape(
+  BuildContext context,
+  List<PokeType> types, {
+  required double radius,
+  BorderSide? side,
+}) {
+  final shape = BorderRadius.circular(radius);
+  if (side != null) {
+    return RoundedRectangleBorder(borderRadius: shape, side: side);
+  }
+  final dual = _dual(types);
+  if (dual != null) {
+    return GradientOutlineBorder(
+      borderRadius: shape,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: <Color>[_borderOf(dual.$1), _borderOf(dual.$2)],
+      ),
+    );
+  }
+  return RoundedRectangleBorder(
+    borderRadius: shape,
+    side: BorderSide(
+      color: types.isEmpty
+          ? Theme.of(context).colorScheme.outlineVariant
+          : _borderOf(types.first),
+    ),
+  );
+}
+
+/// Bordure arrondie dont le trait est peint en dégradé.
+class GradientOutlineBorder extends RoundedRectangleBorder {
+  /// Crée la bordure.
+  const GradientOutlineBorder({
+    required this.gradient,
+    super.borderRadius,
+    this.width = 1,
+  });
+
+  /// Dégradé du trait.
+  final Gradient gradient;
+
+  /// Épaisseur du trait.
+  final double width;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(width);
+
+  @override
+  GradientOutlineBorder copyWith({
+    BorderSide? side,
+    BorderRadiusGeometry? borderRadius,
+  }) =>
+      GradientOutlineBorder(
+        gradient: gradient,
+        borderRadius: borderRadius ?? this.borderRadius,
+        width: side?.width ?? width,
+      );
+
+  @override
+  GradientOutlineBorder scale(double t) => GradientOutlineBorder(
+        gradient: gradient,
+        borderRadius: borderRadius * t,
+        width: width * t,
+      );
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => t < 0.5 ? a : this;
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => t < 0.5 ? this : b;
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final outer = borderRadius.resolve(textDirection).toRRect(rect);
+    canvas.drawDRRect(
+      outer,
+      outer.deflate(width),
+      Paint()..shader = gradient.createShader(rect),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is GradientOutlineBorder &&
+      other.gradient == gradient &&
+      other.width == width &&
+      other.borderRadius == borderRadius;
+
+  @override
+  int get hashCode => Object.hash(gradient, width, borderRadius);
+}
+
+/// Fond en dégradé des deux types sous [child] pour un double type ; [child]
+/// seul sinon (le fond de la carte, [typeTint], suffit). À placer dans un
+/// `Material` (une carte) : l'effet du toucher reste visible par-dessus.
+class TypeTinted extends StatelessWidget {
+  /// Crée le fond.
+  const TypeTinted({required this.types, required this.child, super.key});
+
+  /// Types du Pokémon.
+  final List<PokeType> types;
+
+  /// Contenu.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final gradient = typeGradient(context, types);
+    if (gradient == null) return child;
+    return Ink(decoration: BoxDecoration(gradient: gradient), child: child);
+  }
+}
+
+/// Carte teintée par les types d'un Pokémon : fond du type, en dégradé pour
+/// un double type, et bordure assortie ([typeShape]). Sans type, carte
+/// ordinaire bordée de gris.
+class TypeCard extends StatelessWidget {
+  /// Crée la carte.
+  const TypeCard({
+    required this.types,
+    required this.child,
+    this.radius = 16,
+    this.side,
+    this.margin,
+    super.key,
+  });
+
+  /// Types du Pokémon.
+  final List<PokeType> types;
+
+  /// Rayon des coins.
+  final double radius;
+
+  /// Bordure imposée (rang 1, Pokémon possédé), sinon celle des types.
+  final BorderSide? side;
+
+  /// Marge autour de la carte.
+  final EdgeInsetsGeometry? margin;
+
+  /// Contenu.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: margin,
+      color: types.isEmpty ? null : typeTint(context, types),
+      clipBehavior: Clip.antiAlias,
+      shape: typeShape(context, types, radius: radius, side: side),
+      child: TypeTinted(types: types, child: child),
+    );
+  }
+}
+
+/// Fond d'une puce teintée par type : dégradé des deux types derrière [chip]
+/// (dont le fond doit être transparent, voir [typeChipColor]).
+class TypeChipTint extends StatelessWidget {
+  /// Crée le fond.
+  const TypeChipTint({required this.types, required this.chip, super.key});
+
+  /// Types du Pokémon.
+  final List<PokeType> types;
+
+  /// Puce.
+  final Widget chip;
+
+  @override
+  Widget build(BuildContext context) {
+    final gradient = typeGradient(context, types);
+    if (gradient == null) return chip;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        gradient: gradient,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      child: chip,
+    );
+  }
+}
+
+/// Fond d'une puce teintée : transparent sur un dégradé ([TypeChipTint]),
+/// sinon la teinte du type.
+Color typeChipColor(BuildContext context, List<PokeType> types) =>
+    typeGradient(context, types) == null
+        ? typeTint(context, types)
+        : Colors.transparent;

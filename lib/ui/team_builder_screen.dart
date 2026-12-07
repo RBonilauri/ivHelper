@@ -327,18 +327,11 @@ class _SlotCard extends StatelessWidget {
     final defense = team.defenseOf(index);
     final offense = team.offenseOf(index);
     final types = species?.types ?? const <PokeType>[];
-    return Card(
+    return TypeCard(
       key: ValueKey<String>('slot-$index'),
       margin: EdgeInsets.zero,
-      color: species == null ? null : typeTint(context, types),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: types.isEmpty
-              ? theme.colorScheme.outlineVariant
-              : typeColors[types.first]!.withValues(alpha: 0.6),
-        ),
-      ),
+      types: types,
+      radius: 20,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -1047,14 +1040,12 @@ class _ImportSheetState extends State<_ImportSheet> {
     final here = e.id == widget.current;
     return Opacity(
       opacity: inTeam ? 0.45 : 1,
-      child: Card(
+      child: TypeCard(
         key: ValueKey<String>('import-${e.id}'),
         margin: const EdgeInsets.only(bottom: 8),
-        color: tileColor(context, row),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: tileBorder(context, row),
-        ),
+        types: row.species.types,
+        radius: 14,
+        side: tileHighlight(row),
         child: ListTile(
           enabled: !inTeam,
           onTap: inTeam ? null : () => Navigator.of(context).pop(e),

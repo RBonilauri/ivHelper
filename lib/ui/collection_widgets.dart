@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/collection.dart';
-import 'type_badge.dart';
 
 /// Or des Pokémon rang 1.
 const Color rankOneGold = Color(0xFFE0A800);
@@ -56,22 +55,11 @@ class MetaRankTag extends StatelessWidget {
   }
 }
 
-/// Couleur de fond d'une case : le premier type, adouci.
-Color tileColor(BuildContext context, CollectionRow row) =>
-    typeTint(context, row.species.types);
-
-/// Bordure d'une case : dorée et épaisse pour un rang 1.
-BorderSide tileBorder(BuildContext context, CollectionRow row) {
-  if (row.entry.isRankOne) {
-    return const BorderSide(color: rankOneGold, width: 3);
-  }
-  final types = row.species.types;
-  return BorderSide(
-    color: types.isEmpty
-        ? Theme.of(context).colorScheme.outlineVariant
-        : typeColors[types.first]!.withValues(alpha: 0.6),
-  );
-}
+/// Bordure imposée d'une case : dorée et épaisse pour un rang 1, sinon
+/// `null` (bordure des types de la carte).
+BorderSide? tileHighlight(CollectionRow row) => row.entry.isRankOne
+    ? const BorderSide(color: rankOneGold, width: 3)
+    : null;
 
 /// Badge « ★ Rang 1 ».
 class RankOneBadge extends StatelessWidget {
