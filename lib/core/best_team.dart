@@ -206,6 +206,10 @@ const int _poolSize = 40;
 /// moins bon rang d'IV qu'un doublon. Une clé inconnue est ignorée ; deux
 /// imposés incompatibles (même espèce, même Pokémon) ou plus de trois
 /// donnent une liste vide.
+///
+/// [excluded] (clés [TeamCandidate.key], sans limite, 1.3.15) : l'espèce de
+/// chaque exclu, sous le même état obscur, est écartée avec tous ses
+/// exemplaires, sauf un exemplaire imposé.
 List<TeamProposal> bestTeams(
   List<TeamCandidate> candidates,
   List<MetaEntry> opponents, {
@@ -234,11 +238,22 @@ List<TeamProposal> bestTeams(
   }
   bool isForced(TeamCandidate c) => imposed.contains(c.key);
 
+  // Espèces exclues, sous le même état obscur.
+  String formOf(TeamCandidate c) => '${c.species}|${c.shadow}';
+  final excludedForms = <String>{
+    for (final c in candidates)
+      if (excluded.contains(c.key)) formOf(c),
+  };
+  final allowed = <TeamCandidate>[
+    for (final c in candidates)
+      if (isForced(c) || !excludedForms.contains(formOf(c))) c,
+  ];
+
   // Un seul exemplaire par espèce et état obscur : le meilleur rang d'IV,
   // sauf si un autre exemplaire est imposé.
   final best = <String, TeamCandidate>{};
   final order = <String>[];
-  for (final c in candidates) {
+  for (final c in allowed) {
     final key = '${c.species}|${c.shadow}';
     final kept = best[key];
     if (kept == null) {
