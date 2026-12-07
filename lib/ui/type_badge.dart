@@ -38,7 +38,7 @@ const Map<PokeType, IconData> typeIcons = <PokeType, IconData>{
   PokeType.flying: Icons.air,
   PokeType.psychic: Icons.psychology,
   PokeType.bug: Icons.bug_report,
-  PokeType.rock: Icons.landscape,
+  PokeType.rock: Icons.diamond,
   PokeType.ghost: Icons.nights_stay,
   PokeType.dragon: Icons.cyclone,
   PokeType.dark: Icons.dark_mode,
