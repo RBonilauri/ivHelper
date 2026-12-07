@@ -176,6 +176,29 @@ void main() {
     );
     expect(find.text('Couvre 100 % du top 3'), findsOneWidget);
 
+    // Style offensif par défaut, défensif au choix.
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.byKey(const ValueKey<String>('best-style-offense')),
+          )
+          .selected,
+      isTrue,
+    );
+    expect(find.byKey(const ValueKey<String>('best-exposed-0')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('best-style-defense')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.byKey(const ValueKey<String>('best-style-defense')),
+          )
+          .selected,
+      isTrue,
+    );
+    expect(find.byKey(const ValueKey<String>('best-team-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('info-best-style')), findsOneWidget);
+
     await tester.tap(find.byKey(const ValueKey<String>('best-use-0')));
     await tester.pumpAndSettle();
     expect(

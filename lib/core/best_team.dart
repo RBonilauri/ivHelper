@@ -9,6 +9,7 @@ import 'poke_type.dart';
 import 'roles.dart';
 import 'species_repository.dart';
 import 'stats.dart';
+import 'team_threats.dart';
 
 /// Pokémon de la collection pris en compte pour « Ma meilleure équipe ».
 class TeamCandidate {
@@ -75,10 +76,26 @@ class TeamCandidate {
   final List<String> losesTo;
 }
 
+/// Style de « Ma meilleure équipe ».
+enum TeamStyle {
+  /// Battre le plus d'adversaires possible.
+  offense('Offensive'),
+
+  /// Perdre le moins possible.
+  defense('Défensive');
+
+  const TeamStyle(this.label);
+
+  /// Libellé affiché.
+  final String label;
+}
+
 /// Équipe de trois proposée et ce qu'elle couvre du haut de la méta.
 class TeamProposal {
   /// Crée une proposition.
   const TeamProposal({
+    this.style = TeamStyle.offense,
+    this.exposed = 0,
     required this.members,
     required this.coverage,
     required this.covered,
@@ -89,6 +106,12 @@ class TeamProposal {
     this.sharedWeaknesses = const <PokeType>[],
     this.roles = const RoleAssignment(lead: 0, switcher: 1, closer: 2, fit: 0),
   });
+
+  /// Style qui a classé cette équipe.
+  final TeamStyle style;
+
+  /// Adversaires qui battent au moins deux membres.
+  final int exposed;
 
   /// Répartition des membres en ouvreur, relais et finisseur.
   final RoleAssignment roles;
@@ -190,6 +213,7 @@ List<TeamProposal> bestTeams(
   int count = 3,
   List<Fighter?>? opponentFighters,
   Set<String> imposed = const <String>{},
+  TeamStyle style = TeamStyle.offense,
 }) {
   final foes = opponents.take(top).toList();
   final n = foes.length;
@@ -231,9 +255,9 @@ List<TeamProposal> bestTeams(
       if (isForced(unique[i])) i,
   ];
 
-  final results = <List<({bool wins, double margin})>>[
+  final results = <List<_Outcome>>[
     for (final c in unique)
-      <({bool wins, double margin})>[
+      <_Outcome>[
         for (var i = 0; i < n; i++)
           _assess(
             c,
@@ -246,6 +270,9 @@ List<TeamProposal> bestTeams(
   ];
   final masks = <List<bool>>[
     for (final r in results) <bool>[for (final x in r) x.wins],
+  ];
+  final losses = <List<bool>>[
+    for (final r in results) <bool>[for (final x in r) x.loses],
   ];
   // Part (pondérée) des adversaires qui ont une attaque de chaque type.
   final presence = <PokeType, double>{};
@@ -266,10 +293,14 @@ List<TeamProposal> bestTeams(
     return w;
   }
 
-  // Les mieux couvrants d'abord, pour borner l'énumération.
+  // Pour borner l'énumération : les mieux couvrants d'abord en offensif,
+  // ceux qui perdent le moins d'abord en défensif.
+  double rankOf(int i) => style == TeamStyle.defense
+      ? -weightOf(losses[i]) + 0.5 * weightOf(masks[i])
+      : weightOf(masks[i]);
   final pool = <int>[for (var i = 0; i < unique.length; i++) i]
     ..sort((a, b) {
-      final byWeight = weightOf(masks[b]).compareTo(weightOf(masks[a]));
+      final byWeight = rankOf(b).compareTo(rankOf(a));
       return byWeight != 0 ? byWeight : a.compareTo(b);
     });
   if (pool.length > _poolSize) pool.removeRange(_poolSize, pool.length);
@@ -304,6 +335,27 @@ List<TeamProposal> bestTeams(
           marginSum += best * weights[i];
         }
         final margin = totalWeight == 0 ? 0.0 : marginSum / totalWeight;
+        // Adversaires qui battent au moins deux membres, et tenue moyenne
+        // des trois membres contre chacun.
+        final exposedMask = <bool>[
+          for (var i = 0; i < n; i++)
+            (losses[idx[0]][i] ? 1 : 0) +
+                    (losses[idx[1]][i] ? 1 : 0) +
+                    (losses[idx[2]][i] ? 1 : 0) >=
+                2,
+        ];
+        var steadySum = 0.0;
+        for (var i = 0; i < n; i++) {
+          var sum = 0.0;
+          for (final k in idx) {
+            sum += results[k][i].steady;
+          }
+          steadySum += sum / 3 * weights[i];
+        }
+        final resilience = totalWeight == 0 ? 0.0 : steadySum / totalWeight;
+        final safety = totalWeight == 0
+            ? 0.0
+            : 1 - weightOf(exposedMask) / totalWeight;
         final shared = _sharedWeaknesses(team, presence);
         final penalty = math.min(
           1.0,
@@ -316,22 +368,31 @@ List<TeamProposal> bestTeams(
         final strength =
             team.fold<double>(0, (a, c) => a + (c.metaScore ?? 0)) / 300;
         final roles = assignRoles(<RoleScores?>[for (final c in team) c.roles]);
+        final score = style == TeamStyle.defense
+            ? _defSafetyWeight * safety +
+                _defResilienceWeight * resilience +
+                _defCoverageWeight * coverage +
+                _defStrengthWeight * strength +
+                _defRolesWeight * roles.fit -
+                _defSharedWeight * penalty
+            : _coverageWeight * coverage +
+                _marginWeight * margin +
+                _strengthWeight * strength +
+                _rolesWeight * roles.fit +
+                _depthWeight * depth -
+                _sharedWeight * penalty;
         scored.add(
           _Scored(
             team,
             covered,
             coverage,
-            _coverageWeight * coverage +
-                _marginWeight * margin +
-                _strengthWeight * strength +
-                _rolesWeight * roles.fit +
-                _depthWeight * depth -
-                _sharedWeight * penalty,
+            score,
             twice.where((t) => t).length,
             team.fold<int>(0, (a, c) => a + c.ivRank),
             margin,
             shared,
             roles,
+            exposedMask.where((e) => e).length,
           ),
         );
       }
@@ -347,6 +408,8 @@ List<TeamProposal> bestTeams(
   return <TeamProposal>[
     for (final s in scored.take(count))
       TeamProposal(
+        style: style,
+        exposed: s.exposed,
         members: s.team,
         coverage: s.coverage,
         covered: s.covered.where((c) => c).length,
@@ -379,6 +442,7 @@ class _Scored {
     this.margin,
     this.shared,
     this.roles,
+    this.exposed,
   );
 
   final List<TeamCandidate> team;
@@ -390,13 +454,20 @@ class _Scored {
   final double margin;
   final List<PokeType> shared;
   final RoleAssignment roles;
+  final int exposed;
 }
+
+/// Résultat d'un candidat contre un adversaire : le contre-t-il ([wins],
+/// marge du meilleur membre en offensif), le bat-il ([loses], voir
+/// [threatens]) et sa tenue de 0 à 1 ([steady] : note du duel, sinon 0,6
+/// gagné, 0,4 perdu, 0,5 ni l'un ni l'autre).
+typedef _Outcome = ({bool wins, double margin, bool loses, double steady});
 
 /// Résultat de [c] contre l'adversaire [o] : le contre-t-il, et avec quelle
 /// marge (0 à 1) ? Duel possible : bilan des trois duels ([matchup], note /
 /// 1000) ; sinon [counters], avec une marge neutre ([_fallbackWin] ou
 /// [_fallbackLoss]) pour ne pas avantager les Pokémon sans duel.
-({bool wins, double margin}) _assess(
+_Outcome _assess(
   TeamCandidate c,
   MetaEntry o,
   Fighter? opponent,
@@ -404,10 +475,23 @@ class _Scored {
   final mine = c.fighter;
   if (mine != null && opponent != null) {
     final m = matchup(mine, opponent);
-    return (wins: m.beats, margin: m.rating / 1000);
+    return (
+      wins: m.beats,
+      margin: m.rating / 1000,
+      // Au plus un duel gagné sur trois : l'adversaire l'emporte (sans
+      // rejouer les duels de son côté).
+      loses: m.wins <= 1,
+      steady: m.rating / 1000,
+    );
   }
   final wins = counters(c, o);
-  return (wins: wins, margin: wins ? _fallbackWin : _fallbackLoss);
+  final loses = !wins && threatens(o, c);
+  return (
+    wins: wins,
+    margin: wins ? _fallbackWin : _fallbackLoss,
+    loses: loses,
+    steady: wins ? _fallbackWin : (loses ? _fallbackLoss : 0.5),
+  );
 }
 
 /// Types qui touchent au moins deux membres de [team] en super efficace et
@@ -455,6 +539,17 @@ const double _rolesWeight = 0.15;
 
 /// Poids de la solidité (adversaires battus par au moins deux membres).
 const double _depthWeight = 0.1;
+
+/// Style défensif (1.3.14, demandé par Pickles) : sûreté (part pondérée des
+/// adversaires qui ne battent pas deux membres), tenue (note moyenne des
+/// trois membres contre chaque adversaire), couverture, force, rôles, et
+/// faiblesses partagées comptées double.
+const double _defSafetyWeight = 0.35;
+const double _defResilienceWeight = 0.2;
+const double _defCoverageWeight = 0.15;
+const double _defStrengthWeight = 0.15;
+const double _defRolesWeight = 0.15;
+const double _defSharedWeight = 0.2;
 
 /// Méta correspondant à [league], ou `null` (pas de méta en ligue Mini).
 MetaLeague? metaLeagueOf(League league) => switch (league) {
