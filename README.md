@@ -27,7 +27,7 @@ Tu as un Pokémon avec ses IV (Attaque / Défense / PV). Tu veux savoir **où il
 - **Dernières recherches** : sans Pokémon saisi, les 8 dernières (une par espèce, avec leurs IV).
 - **Quatre volets : Mini · 500, Super · 1500, Hyper · 2500, Master · sans limite**, avec ton rang, ton pourcentage et le haut du classement : top 10, puis « Afficher 10 de plus ».
 - **Niveau maximal** 50 par défaut, ou 51 (bonus meilleur ami). **Plancher d'IV** « Min 10/10/10 » (216 combinaisons).
-- **Enregistrer** dans la collection, avec la ligue et le rang (recalculé à chaque ouverture avec les données actuelles), et en option : attaques (celles de la méta en gras), obscur ou purifié, taille (XXS à XXL), chanceux, shiny, costume. Doublons permis.
+- **Enregistrer** dans la collection, avec la ligue et le rang (recalculé à chaque ouverture avec les données actuelles), et en option : attaques (celles de la méta en gras), obscur ou purifié, taille (XXS à XXL), chanceux, shiny, costume. Doublons permis, après confirmation (voir Ma collection).
 
 ### Superposition (Android)
 
@@ -46,6 +46,7 @@ Il faut autoriser l'affichage par-dessus les autres applis et la capture d'écra
 ### Menu
 
 - **Ma collection** : champ de recherche par nom (accents et majuscules ignorés), liste ou mosaïque (au moins 3 par ligne), case à la couleur du premier type, bordure dorée pour un rang 1, cœur pour les favoris, rang méta de la ligue.
+  - Doublons : en enregistrant depuis l'accueil ou la pastille un Pokémon que ta collection a déjà (mêmes champs : espèce, IV, ligue, niveau max, obscur, attaques, taille, chanceux, shiny, costume, méga), une fenêtre propose Annuler ou Enregistrer quand même ; s'il ne fait que remplir des champs vides de celui de la collection, elle propose aussi Mettre à jour (le Pokémon enregistré est complété) ; s'il a moins d'infos, elle le signale aussi.
   - Panneau **Filtres** (replié par défaut), combinables : favoris, ligue, rang d'IV et rang de ligue (Top 1, 10, 50), types du Pokémon, **rôles** (Ouvreur, Finisseur, Relais…, parmi ses deux meilleurs dans la méta de la ligue du tag ; les nombres suivent les autres filtres, zéros compris), attaques **Immédiate** ET/OU **Chargée** (par nom ou par type).
   - Tris : Pokédex (par défaut), rang, nom, type, favoris, rang méta.
   - Fiche : attaques avec barres d'énergie et effets, favori, modifier, voir le rang, voir la fiche méta de sa ligue, supprimer (avec confirmation).
