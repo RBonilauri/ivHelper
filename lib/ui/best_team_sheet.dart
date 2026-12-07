@@ -75,6 +75,9 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
   /// Choix proposés pour [_top].
   static const List<int> _tops = <int>[50, 100];
 
+  /// Style des équipes proposées : offensif par défaut.
+  TeamStyle _style = TeamStyle.offense;
+
   /// Pokémon imposés (clés [TeamCandidate.key]), par ligue.
   final Map<MetaLeague, List<String>> _imposed = <MetaLeague, List<String>>{};
 
@@ -121,8 +124,10 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
   ) {
     final keys = <String>[for (final c in imposed) c.key];
     final top = _top;
+    final style = _style;
     return _cache.putIfAbsent(
-        '${data.updated}|${board.key}|$top|${keys.join(',')}', () {
+        '${data.updated}|${board.key}|$top|${style.name}|${keys.join(',')}',
+        () {
       final opponents = data.leagues[board] ?? const <MetaEntry>[];
       final foes = opponents.take(top).toList();
       final fighters = _fighters.putIfAbsent(
@@ -138,6 +143,7 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
         top: top,
         opponentFighters: fighters,
         imposed: keys.toSet(),
+        style: style,
       );
     });
   }
@@ -241,6 +247,41 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
             if (candidates.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: <Widget>[
+                          for (final style in TeamStyle.values)
+                            ChoiceChip(
+                              key: ValueKey<String>('best-style-${style.name}'),
+                              avatar: Icon(
+                                style == TeamStyle.offense
+                                    ? Icons.flash_on
+                                    : Icons.shield_outlined,
+                                size: 18,
+                              ),
+                              label: Text(style.label),
+                              selected: style == _style,
+                              showCheckmark: false,
+                              onSelected: (_) =>
+                                  setState(() => _style = style),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const InfoButton(
+                      bestTeamStyles,
+                      key: ValueKey<String>('info-best-style'),
+                    ),
+                  ],
+                ),
+              ),
+            if (candidates.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 4,
@@ -318,9 +359,16 @@ class _Message extends StatelessWidget {
       );
 }
 
+/// Les deux styles d'équipe, dans le « i » à côté de leurs puces.
+const String bestTeamStyles =
+    'Offensive : les équipes qui battent le plus d\'adversaires du haut de '
+    'la méta, et le plus largement. Défensive : les équipes qui perdent le '
+    'moins, où presque aucun adversaire ne bat deux de tes membres, qui '
+    'tiennent bien en moyenne et qui n\'ont pas de faiblesse partagée.';
+
 /// Comment les équipes sont classées, dans le « i » du titre.
 const String bestTeamRanking =
-    'Note de chaque équipe : 40 % pour la couverture du top 50 ou 100 (au '
+    'Style offensif. Note de chaque équipe : 40 % pour la couverture du top 50 ou 100 (au '
     'moins un membre bat l\'adversaire, le haut de la méta compte '
     'davantage), 15 % pour la marge (note du meilleur duel contre chaque '
     'adversaire, de 0 à 1000 comme PvPoke : gagner largement vaut mieux que '
@@ -332,7 +380,12 @@ const String bestTeamRanking =
     'membres sont faibles au même '
     'type, selon la présence de ce type dans les attaques adverses. Duels '
     'estimés avec tes attaques enregistrées, sinon celles de la méta, sinon '
-    'ses attaques les plus probables.';
+    'ses attaques les plus probables.\n\n'
+    'Style défensif : 35 % pour la sûreté (adversaires qui ne battent pas '
+    'deux de tes membres), 20 % pour la tenue (note moyenne des trois '
+    'membres contre chaque adversaire), 15 % pour la couverture, 15 % pour '
+    'la force, 15 % pour les rôles, et jusqu\'à 20 % de moins pour une '
+    'faiblesse partagée.';
 
 class _ProposalCard extends StatelessWidget {
   const _ProposalCard({
@@ -375,6 +428,18 @@ class _ProposalCard extends StatelessWidget {
                   : '${p.doubled} battus par au moins deux membres',
               key: ValueKey<String>('best-depth-$index'),
               style: theme.textTheme.bodySmall,
+            ),
+            Text(
+              p.exposed == 0
+                  ? 'Aucun adversaire ne bat deux membres'
+                  : p.exposed == 1
+                      ? '1 adversaire bat au moins deux membres'
+                      : '${p.exposed} adversaires battent au moins deux '
+                          'membres',
+              key: ValueKey<String>('best-exposed-$index'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: p.exposed == 0 ? null : theme.colorScheme.error,
+              ),
             ),
             Text(
               'Marge moyenne : ${(p.margin * 1000).round()} / 1000',

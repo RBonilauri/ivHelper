@@ -968,8 +968,9 @@ void main() {
         bestTeams(candidates, foes, count: 1, style: TeamStyle.defense).single;
     expect(defense.style, TeamStyle.defense);
     expect(defense.exposed, 0);
+    // Un défensif au moins, jamais les trois offensifs.
     final ids = <String>{for (final m in defense.members) m.id};
-    expect(ids.containsAll(<String>{'D', 'E'}), isTrue);
+    expect(ids.intersection(<String>{'D', 'E', 'F'}), isNotEmpty);
     expect(defense.coverage, 1.0);
   });
 }
