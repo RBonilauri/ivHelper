@@ -391,6 +391,107 @@ void main() {
     );
   });
 
+  testWidgets('« Ma meilleure équipe » : exclure des Pokémon, sans limite',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemorySettingsStore();
+    final collection = CollectionController(
+      repository: _repository,
+      moves: _moves,
+      store: store,
+    );
+    final team =
+        TeamController(repository: _repository, moves: _moves, store: store);
+    final meta = MetaController(
+      source: FakeMetaSource(local: _metaJson),
+      store: store,
+    );
+    await tester.runAsync(meta.ensureLoaded);
+    final ids = <String, String>{};
+    for (final s in <String>['Tortank', 'Simiabraz', 'Élekable', 'Ronflex']) {
+      final species = _repository.findByName(s)!;
+      ids[s] = collection
+          .add(
+            species,
+            const Iv(0, 15, 15),
+            50,
+            SaveOptions(league: League.great, fastMove: species.fastMoves.first),
+          )
+          .id;
+    }
+    // Un second Ronflex : exclure Ronflex les écarte tous les deux.
+    final snorlax = _repository.findByName('Ronflex')!;
+    collection.add(
+      snorlax,
+      const Iv(15, 15, 15),
+      50,
+      SaveOptions(league: League.great, fastMove: snorlax.fastMoves.first),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeamBuilderScreen(team: team, collection: collection, meta: meta),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('best-team')));
+    await tester.pumpAndSettle();
+    Finder card(int i) => find.byKey(ValueKey<String>('best-team-$i'));
+    expect(card(1), findsOneWidget);
+
+    final ronflex = '${ids['Ronflex']}|Ronflex';
+    await tester.tap(find.byKey(const ValueKey<String>('best-exclude-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey<String>('best-exclude-pick-$ronflex')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey<String>('best-excluded-$ronflex')),
+      findsOneWidget,
+    );
+    expect(card(0), findsOneWidget);
+    expect(card(1), findsNothing);
+    expect(
+      find.descendant(of: card(0), matching: find.text('Ronflex')),
+      findsNothing,
+    );
+    // Un exclu ne peut plus être imposé.
+    await tester.tap(find.byKey(const ValueKey<String>('best-impose-add')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey<String>('best-impose-pick-$ronflex')),
+      findsNothing,
+    );
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    // Pas de limite : on peut en exclure un deuxième, puis un troisième.
+    final tortank = '${ids['Tortank']}|Tortank';
+    await tester.tap(find.byKey(const ValueKey<String>('best-exclude-add')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey<String>('best-exclude-pick-$ronflex')),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(ValueKey<String>('best-exclude-pick-$tortank')));
+    await tester.pumpAndSettle();
+    expect(card(0), findsNothing);
+    expect(find.byKey(const ValueKey<String>('best-exclude-add')), findsOneWidget);
+
+    // Ne plus exclure Ronflex : il revient.
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(ValueKey<String>('best-excluded-$ronflex')),
+        matching: find.byTooltip('Ne plus exclure'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(card(0), findsOneWidget);
+    expect(
+      find.descendant(of: card(0), matching: find.text('Ronflex')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Bilan : pires adversaires de l\'équipe, par ligue',
       (tester) async {
     tester.view.physicalSize = const Size(800, 5000);

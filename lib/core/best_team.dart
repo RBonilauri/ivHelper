@@ -213,6 +213,7 @@ List<TeamProposal> bestTeams(
   int count = 3,
   List<Fighter?>? opponentFighters,
   Set<String> imposed = const <String>{},
+  Set<String> excluded = const <String>{},
   TeamStyle style = TeamStyle.offense,
 }) {
   final foes = opponents.take(top).toList();
