@@ -1405,6 +1405,11 @@ void main() {
       await tester.ensureVisible(find.text('Enregistrer dans la collection'));
       await tester.tap(find.text('Enregistrer dans la collection'));
       await tester.pumpAndSettle();
+      // Le même Pokémon : enregistré quand même, exprès.
+      if (i > 0) {
+        await tester.tap(find.byKey(const ValueKey<String>('duplicate-save')));
+        await tester.pumpAndSettle();
+      }
     }
     await tester.pump(const Duration(seconds: 6));
     await tester.tap(find.byKey(const ValueKey<String>('nav-collection')));
