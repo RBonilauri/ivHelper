@@ -18,6 +18,8 @@ Tu as un Pokémon avec ses IV (Attaque / Défense / PV). Tu veux savoir **où il
 
 ## Fonctionnalités
 
+**Couleurs de type** (1.3.12) : les cartes et puces des Pokémon prennent la couleur de leur type ; pour un double type, un dégradé va du premier type au second (fond et bordure), partout : collection, méta, équipe, simulation, pastille.
+
 **Navigation (1.2.9)** : barre d'onglets en bas, **Rang · Collection · Méta · Équipe · Outils** (les onglets gardent leur état ; le retour Android revient à Rang avant de quitter). L'onglet Outils réunit la superposition, les chaînes de recherche, la table des types et les réglages ; le menu (☰ sur Rang) garde les outils, l'affichage, le compte et les mises à jour. Les **icônes des Pokémon** (celles du jeu, téléchargées : il faut Internet) s'affichent partout : accueil, dernières recherches, collection (shiny si coché), méta, équipe, fiches.
 
 ### Écran de rang (accueil)

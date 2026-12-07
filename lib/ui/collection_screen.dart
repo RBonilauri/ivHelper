@@ -547,14 +547,11 @@ class _ListTile extends StatelessWidget {
     final theme = Theme.of(context);
     final e = row.entry;
     final iv = e.iv;
-    return Card(
+    return TypeCard(
       key: ValueKey<String>('collection-${e.id}'),
       margin: const EdgeInsets.only(bottom: 8),
-      color: tileColor(context, row),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: tileBorder(context, row),
-      ),
+      types: row.species.types,
+      side: tileHighlight(row),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
@@ -642,14 +639,12 @@ class _GridTile extends StatelessWidget {
     final theme = Theme.of(context);
     final e = row.entry;
     final iv = e.iv;
-    return Card(
+    return TypeCard(
       key: ValueKey<String>('collection-${e.id}'),
       margin: EdgeInsets.zero,
-      color: tileColor(context, row),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: tileBorder(context, row),
-      ),
+      types: row.species.types,
+      radius: 12,
+      side: tileHighlight(row),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,

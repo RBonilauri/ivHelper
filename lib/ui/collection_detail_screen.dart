@@ -286,13 +286,11 @@ class _Detail extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: <Widget>[
-            Card(
+            TypeCard(
               margin: EdgeInsets.zero,
-              color: tileColor(context, row),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: tileBorder(context, row),
-              ),
+              types: row.species.types,
+              radius: 20,
+              side: tileHighlight(row),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(

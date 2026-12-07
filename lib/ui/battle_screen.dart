@@ -182,11 +182,16 @@ class _BattleScreenState extends State<BattleScreen> {
           runSpacing: 4,
           children: <Widget>[
             for (final slot in slots)
-              Chip(
-                avatar: PokemonSprite(slot.species, size: 22),
-                label: Text(slot.species!.nameFr),
-                backgroundColor: typeTint(context, slot.species!.types),
-                visualDensity: VisualDensity.compact,
+              TypeChipTint(
+                types: slot.species!.types,
+                chip: Chip(
+                  avatar: PokemonSprite(slot.species, size: 22),
+                  label: Text(slot.species!.nameFr),
+                  backgroundColor:
+                      typeChipColor(context, slot.species!.types),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
           ],
         ),
@@ -199,21 +204,25 @@ class _BattleScreenState extends State<BattleScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
             for (var i = 0; i < names.length; i++)
-              InputChip(
-                key: ValueKey<String>('battle-opponent-$i'),
-                avatar: PokemonSprite(
-                  collection.repository
-                      .findByName(byName[names[i]]?.species ?? names[i]),
-                  size: 22,
+              TypeChipTint(
+                types: byName[names[i]]?.types ?? const <PokeType>[],
+                chip: InputChip(
+                  key: ValueKey<String>('battle-opponent-$i'),
+                  avatar: PokemonSprite(
+                    collection.repository
+                        .findByName(byName[names[i]]?.species ?? names[i]),
+                    size: 22,
+                  ),
+                  label: Text(names[i]),
+                  backgroundColor: typeChipColor(
+                    context,
+                    byName[names[i]]?.types ?? const <PokeType>[],
+                  ),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  deleteIcon: const Icon(Icons.cancel, size: 18),
+                  onDeleted: () =>
+                      team.setOpponents(<String>[...names]..removeAt(i)),
                 ),
-                label: Text(names[i]),
-                backgroundColor: typeTint(
-                  context,
-                  byName[names[i]]?.types ?? const <PokeType>[],
-                ),
-                deleteIcon: const Icon(Icons.cancel, size: 18),
-                onDeleted: () =>
-                    team.setOpponents(<String>[...names]..removeAt(i)),
               ),
             ActionChip(
               key: const ValueKey<String>('battle-add-opponent'),
@@ -382,19 +391,12 @@ class _OpponentPickerState extends State<_OpponentPicker> {
   Widget _pickTile(BuildContext context, MetaEntry e) {
     final theme = Theme.of(context);
     final taken = widget.taken.contains(e.name);
-    final border = e.types.isEmpty
-        ? theme.colorScheme.outlineVariant
-        : typeColors[e.types.first]!.withValues(alpha: 0.6);
     return Opacity(
       key: ValueKey<String>('battle-pick-${e.rank}'),
       opacity: taken ? 0.45 : 1,
-      child: Card(
+      child: TypeCard(
         margin: const EdgeInsets.only(bottom: 8),
-        color: typeTint(context, e.types),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: border),
-        ),
+        types: e.types,
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: taken ? null : () => Navigator.of(context).pop(e.name),
