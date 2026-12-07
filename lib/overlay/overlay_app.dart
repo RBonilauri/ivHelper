@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/collection.dart';
-import '../core/energy_count.dart';
-import '../core/matchup_estimate.dart';
 import '../core/meta.dart';
 import '../core/moves.dart';
 import '../core/power_up.dart';
@@ -21,9 +19,11 @@ import '../ui/format.dart';
 import '../ui/info_button.dart';
 import '../ui/iv_bar.dart';
 import '../ui/iv_logo.dart';
+import '../ui/pokemon_sprite.dart';
 import '../ui/duplicate_dialog.dart';
 import '../ui/save_pokemon_sheet.dart';
 import '../ui/search_field.dart';
+import '../ui/type_badge.dart';
 import 'overlay_services.dart';
 
 /// Application affichée dans la fenêtre flottante, par-dessus le jeu.
@@ -132,6 +132,7 @@ class _OverlayHomeState extends State<OverlayHome> {
   League _league = League.great;
   bool _lucky = false;
   ShadowState _shadowState = ShadowState.none;
+  PokeSize _size = PokeSize.none;
   late final CollectionController _collection = CollectionController(
     repository: widget.repository,
     moves: widget.moves,
@@ -171,10 +172,14 @@ class _OverlayHomeState extends State<OverlayHome> {
                   : null));
       if (species != null) _setSpecies(species, family: result!.family);
       if (result?.iv != null) _iv = result!.iv!;
-      _lucky = result?.text.lucky ?? false;
-      _shadowState = (result?.text.shadow ?? false)
-          ? ShadowState.shadow
-          : ShadowState.none;
+      final text = result?.text;
+      _shadowState = text == null
+          ? ShadowState.none
+          : text.shadow
+              ? ShadowState.shadow
+              : (text.purified ? ShadowState.purified : ShadowState.none);
+      _lucky = (text?.lucky ?? false) && _shadowState != ShadowState.shadow;
+      _size = text?.size ?? PokeSize.none;
     });
   }
 
@@ -230,6 +235,10 @@ class _OverlayHomeState extends State<OverlayHome> {
             ) ??
             const <String>[],
         megaForms: widget.repository.megasOf(species),
+        // Lu sur la fiche ou coché dans la pastille.
+        initialShadow: _shadowState,
+        initialLucky: _lucky,
+        initialSize: _size,
         rankFor: (league) =>
             _collection.rankFor(species, _iv, _maxLevel, league),
         onSave: (options) =>
@@ -327,20 +336,25 @@ class _OverlayHomeState extends State<OverlayHome> {
     final theme = Theme.of(context);
     final scan = _scan;
     final species = _species;
+    final selected = _selected;
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 16),
           children: <Widget>[
             Row(
               children: <Widget>[
-                const IvLogo(size: 30),
+                const IvLogo(size: 28),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text('ivHelper', style: theme.textTheme.titleMedium),
+                  child: Text(
+                    'ivHelper',
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
                 ),
-                IconButton(
+                IconButton.filledTonal(
                   tooltip: 'Relire l\'écran',
                   icon: const Icon(Icons.refresh),
                   onPressed: () async {
@@ -360,127 +374,183 @@ class _OverlayHomeState extends State<OverlayHome> {
                 ),
               ],
             ),
+            const SizedBox(height: 6),
             if (_error != null)
               Container(
                 key: const ValueKey<String>('scan-error'),
                 margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFE3E3),
-                  borderRadius: BorderRadius.circular(10),
+                  color: theme.colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(
-                  _error!,
-                  style: const TextStyle(color: Color(0xFF8A1C1C)),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 20,
+                      color: theme.colorScheme.onErrorContainer,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: TextStyle(
+                          color: theme.colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             if (scan != null)
-              Text(
-                <String>[
-                  if (species != null) species.nameFr,
-                  if (scan.text.cp != null) 'PC ${scan.text.cp}',
-                  if (scan.text.hpMax != null) 'PV ${scan.text.hpMax}',
-                  if (scan.level != null) 'niveau ${formatLevel(scan.level!)}',
-                ].join(' · '),
-                key: const ValueKey<String>('scan-summary'),
-                style: theme.textTheme.titleSmall,
+              Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                color: species == null ? null : typeTint(context, species.types),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Row(
+                    children: <Widget>[
+                      Container(
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color:
+                              theme.colorScheme.surface.withValues(alpha: 0.7),
+                        ),
+                        child: PokemonSprite(species, size: 42),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          <String>[
+                            if (species != null) species.nameFr,
+                            if (scan.text.cp != null) 'PC ${scan.text.cp}',
+                            if (scan.text.hpMax != null)
+                              'PV ${scan.text.hpMax}',
+                            if (scan.level != null)
+                              'niveau ${formatLevel(scan.level!)}',
+                          ].join(' · '),
+                          key: const ValueKey<String>('scan-summary'),
+                          style: theme.textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            const SizedBox(height: 8),
-            _SpeciesPicker(
-              key: ValueKey<String>('picker-${species?.nameFr}'),
-              repository: widget.repository,
-              initial: species?.nameFr ?? '',
-              onSelected: (s) => setState(() => _setSpecies(s)),
-            ),
-            const SizedBox(height: 8),
-            IvBar(
-              label: 'Atk',
-              value: _iv.atk,
-              min: 0,
-              onChanged: (v) => setState(() => _iv = Iv(v, _iv.def, _iv.sta)),
-            ),
-            IvBar(
-              label: 'Déf',
-              value: _iv.def,
-              min: 0,
-              onChanged: (v) => setState(() => _iv = Iv(_iv.atk, v, _iv.sta)),
-            ),
-            IvBar(
-              label: 'PV',
-              value: _iv.sta,
-              min: 0,
-              onChanged: (v) => setState(() => _iv = Iv(_iv.atk, _iv.def, v)),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: const Text('Meilleur ami (niveau 51)'),
-              value: _maxLevel == 51,
-              onChanged: (v) => setState(() => _maxLevel = v ? 51 : 50),
+            _Section(
+              title: 'Pokémon et IV',
+              icon: Icons.tune,
+              children: <Widget>[
+                _SpeciesPicker(
+                  key: ValueKey<String>('picker-${species?.nameFr}'),
+                  repository: widget.repository,
+                  initial: species?.nameFr ?? '',
+                  onSelected: (s) => setState(() => _setSpecies(s)),
+                ),
+                const SizedBox(height: 8),
+                IvBar(
+                  label: 'Atk',
+                  value: _iv.atk,
+                  min: 0,
+                  onChanged: (v) =>
+                      setState(() => _iv = Iv(v, _iv.def, _iv.sta)),
+                ),
+                IvBar(
+                  label: 'Déf',
+                  value: _iv.def,
+                  min: 0,
+                  onChanged: (v) =>
+                      setState(() => _iv = Iv(_iv.atk, v, _iv.sta)),
+                ),
+                IvBar(
+                  label: 'PV',
+                  value: _iv.sta,
+                  min: 0,
+                  onChanged: (v) =>
+                      setState(() => _iv = Iv(_iv.atk, _iv.def, v)),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('Meilleur ami (niveau 51)'),
+                  value: _maxLevel == 51,
+                  onChanged: (v) => setState(() => _maxLevel = v ? 51 : 50),
+                ),
+              ],
             ),
             if (_family.isNotEmpty) ...<Widget>[
-              FamilyRankTable(
-                family: _family,
-                iv: _iv,
-                maxLevel: _maxLevel,
-                current: scan?.species,
-                selectedSpecies: _selected,
-                selectedLeague: _league,
-                onSelect: (s, l) => setState(() {
-                  _selected = s;
-                  _league = l;
-                }),
-              ),
-              const Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: InfoButton(
+              _Section(
+                title: 'Rang par stade et ligue',
+                icon: Icons.leaderboard_outlined,
+                info: const InfoButton(
                   'Touche une case pour choisir le stade et la ligue à '
                   'enregistrer. • = stade affiché dans le jeu.',
                   key: ValueKey<String>('info-family-table'),
                 ),
+                children: <Widget>[
+                  FamilyRankTable(
+                    family: _family,
+                    iv: _iv,
+                    maxLevel: _maxLevel,
+                    current: scan?.species,
+                    selectedSpecies: _selected,
+                    selectedLeague: _league,
+                    onSelect: (s, l) => setState(() {
+                      _selected = s;
+                      _league = l;
+                    }),
+                  ),
+                ],
               ),
-              if (_selected != null) ...<Widget>[
-                const SizedBox(height: 8),
+              if (selected != null)
                 _LeagueDetails(
-                  species: _selected!,
+                  species: selected,
                   league: _league,
                   entry: _collection.rankFor(
-                    _selected!,
+                    selected,
                     _iv,
                     _maxLevel,
                     _league,
                   ),
                   meta: widget.meta,
-                  moves: widget.moves,
-                  megas: widget.repository.megasOf(_selected!),
+                  megas: widget.repository.megasOf(selected),
                   currentLevel: _currentLevel,
-                  evolves: _selected != _species,
+                  evolves: selected != _species,
                   lucky: _lucky,
                   shadow: _shadowState,
+                  size: _size,
                   onLucky: (v) => setState(() => _lucky = v),
                   onShadow: (v) => setState(() {
                     _shadowState = v;
                     if (v == ShadowState.shadow) _lucky = false;
                   }),
+                  onSize: (v) => setState(() => _size = v),
                 ),
-              ],
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               FilledButton.icon(
-                onPressed: _selected == null ? null : _save,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: selected == null ? null : _save,
                 icon: const Icon(Icons.bookmark_add_outlined),
                 label: Text(
-                  _selected == null
+                  selected == null
                       ? 'Enregistrer'
-                      : 'Enregistrer ${_selected!.nameFr} (${_league.label})',
+                      : 'Enregistrer ${selected.nameFr} (${_league.label})',
                 ),
               ),
-              if (_selected != null) ...<Widget>[
+              if (selected != null) ...<Widget>[
                 const SizedBox(height: 8),
                 Builder(
                   builder: (context) {
                     final nickname = pvpNickname(
                       _collection
-                          .rankFor(_selected!, _iv, _maxLevel, _league)
+                          .rankFor(selected, _iv, _maxLevel, _league)
                           .rank,
                     );
                     return OutlinedButton.icon(
@@ -491,15 +561,58 @@ class _OverlayHomeState extends State<OverlayHome> {
                     );
                   },
                 ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
+                const SizedBox(height: 6),
+                TextButton.icon(
                   key: const ValueKey<String>('overlay-open-pokemon'),
-                  onPressed: () => unawaited(_openInApp(_selected!)),
+                  onPressed: () => unawaited(_openInApp(selected)),
                   icon: const Icon(Icons.menu_book_outlined),
-                  label: Text('Fiche ${_selected!.nameFr} dans l\'appli'),
+                  label: Text('Fiche ${selected.nameFr} dans l\'appli'),
                 ),
               ],
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Rubrique de la pastille : carte avec titre, icône et « i » facultatif.
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.title,
+    required this.icon,
+    required this.children,
+    this.info,
+  });
+
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+  final Widget? info;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(icon, size: 18, color: theme.colorScheme.primary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(title, style: theme.textTheme.titleSmall),
+                ),
+                if (info != null) info!,
+              ],
+            ),
+            const SizedBox(height: 6),
+            ...children,
           ],
         ),
       ),
@@ -595,14 +708,15 @@ class _LeagueDetails extends StatelessWidget {
     required this.league,
     required this.entry,
     required this.meta,
-    required this.moves,
     required this.megas,
     required this.currentLevel,
     required this.evolves,
     required this.lucky,
     required this.shadow,
+    required this.size,
     required this.onLucky,
     required this.onShadow,
+    required this.onSize,
   });
 
   final Species species;
@@ -610,17 +724,18 @@ class _LeagueDetails extends StatelessWidget {
   final RankEntry entry;
   final MetaSnapshot? meta;
 
-  /// Attaques connues, pour les compteurs d'énergie.
-  final MoveBook moves;
-
   /// Méga-évolutions de l'espèce (ligne de la ligue méga).
   final List<Species> megas;
   final double? currentLevel;
   final bool evolves;
   final bool lucky;
   final ShadowState shadow;
+
+  /// Taille lue sur la fiche ou choisie, reprise à l'enregistrement.
+  final PokeSize size;
   final ValueChanged<bool> onLucky;
   final ValueChanged<ShadowState> onShadow;
+  final ValueChanged<PokeSize> onSize;
 
   String _metaLine() {
     final metaLeague = MetaLeague.fromKey(league.key);
@@ -637,31 +752,6 @@ class _LeagueDetails extends StatelessWidget {
         : 'Méta ${metaLeague.label} : n° ${e.rank}';
   }
 
-  /// Compteurs d'énergie des attaques de la méta de la ligue (sinon des
-  /// attaques probables), ou `null`.
-  String? _countsLine() {
-    final metaLeague = MetaLeague.fromKey(league.key);
-    final data = meta;
-    if (metaLeague == null || data == null) return null;
-    final e = data.entryFor(
-      species.nameFr,
-      metaLeague,
-      shadow: shadow == ShadowState.shadow,
-    );
-    final chosen = e == null
-        ? defaultMoveset(species, metaLeague, data, moves)
-        : <Move>[
-            for (final id in <String>[
-              e.fast.id,
-              for (final c in e.charged) c.id,
-            ])
-              if (moves[id] case final m?) m,
-          ];
-    final fast = chosen.where((m) => m.isFast).firstOrNull;
-    if (fast == null) return null;
-    return energyCountsLine(fast, chosen.where((m) => !m.isFast));
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -670,63 +760,71 @@ class _LeagueDetails extends StatelessWidget {
     final cost = from == null
         ? null
         : powerUpCost(from, target, lucky: lucky, shadow: shadow);
+    Widget label(String text) => Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 2),
+          child: Text(text, style: theme.textTheme.labelMedium),
+        );
     return Card(
       key: const ValueKey<String>('league-details'),
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(
-              _metaLine(),
-              key: const ValueKey<String>('meta-rank'),
-              style: theme.textTheme.titleSmall,
+            Row(
+              children: <Widget>[
+                Icon(
+                  Icons.emoji_events_outlined,
+                  size: 18,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _metaLine(),
+                    key: const ValueKey<String>('meta-rank'),
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
             ),
             if (megaLine(meta, megas, league) case final line?)
-              Text(
-                line,
-                key: const ValueKey<String>('mega-rank'),
-                style: theme.textTheme.bodySmall,
-              ),
-            if (_countsLine() case final counts?)
               Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Row(
-                  children: <Widget>[
-                    Icon(
-                      Icons.bolt,
-                      size: 14,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 2),
-                    Flexible(
-                      child: Text(
-                        counts,
-                        key: const ValueKey<String>('energy-counts'),
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ),
-                  ],
+                padding: const EdgeInsets.only(left: 24),
+                child: Text(
+                  line,
+                  key: const ValueKey<String>('mega-rank'),
+                  style: theme.textTheme.bodySmall,
                 ),
               ),
-            const SizedBox(height: 6),
+            label('État'),
             Wrap(
               spacing: 6,
               runSpacing: 4,
               children: <Widget>[
                 FilterChip(
+                  avatar: const Icon(Icons.stars, size: 18),
+                  showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
                   label: const Text('Chanceux'),
                   selected: lucky,
                   onSelected: shadow == ShadowState.shadow ? null : onLucky,
                 ),
                 FilterChip(
+                  avatar: const Icon(Icons.dark_mode_outlined, size: 18),
+                  showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
                   label: const Text('Obscur'),
                   selected: shadow == ShadowState.shadow,
                   onSelected: (on) =>
                       onShadow(on ? ShadowState.shadow : ShadowState.none),
                 ),
                 FilterChip(
+                  avatar: const Icon(Icons.spa_outlined, size: 18),
+                  showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
                   label: const Text('Purifié'),
                   selected: shadow == ShadowState.purified,
                   onSelected: (on) =>
@@ -734,7 +832,28 @@ class _LeagueDetails extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            label('Taille'),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: <Widget>[
+                for (final s in const <PokeSize>[
+                  PokeSize.xxs,
+                  PokeSize.xs,
+                  PokeSize.xl,
+                  PokeSize.xxl,
+                ])
+                  ChoiceChip(
+                    key: ValueKey<String>('overlay-size-${s.key}'),
+                    label: Text(s.label),
+                    showCheckmark: false,
+                    visualDensity: VisualDensity.compact,
+                    selected: size == s,
+                    onSelected: (on) => onSize(on ? s : PokeSize.none),
+                  ),
+              ],
+            ),
+            label('Coût jusqu\'à la ligue ${league.label}'),
             if (from == null)
               Text(
                 'Niveau actuel inconnu : relis l\'écran pour calculer le coût.',
@@ -746,56 +865,75 @@ class _LeagueDetails extends StatelessWidget {
                 'trop de PC pour la ligue ${league.label}.',
                 style: theme.textTheme.bodySmall,
               )
-            else ...<Widget>[
-              Row(
-                children: <Widget>[
-                  Flexible(
-                    child: Text(
+            else
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            'PC visés : ${formatGrouped(entry.cp)}',
+                            key: const ValueKey<String>('target-cp'),
+                            style: theme.textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        if (target > 50 || evolves)
+                          InfoButton(
+                            <String>[
+                              if (target > 50)
+                                'Niveau 51 : bonus de meilleur ami, sans coût.',
+                              if (evolves)
+                                'Sans le coût d\'évolution en '
+                                    '${species.nameFr}.',
+                            ].join('\n'),
+                            key: const ValueKey<String>('info-cost'),
+                          ),
+                      ],
+                    ),
+                    Text(
                       'Niveau ${formatLevel(from)} → ${formatLevel(target)} · '
                       '${cost.powerUps} amélioration'
                       '${cost.powerUps > 1 ? 's' : ''}',
-                      style: theme.textTheme.bodyMedium,
+                      style: theme.textTheme.bodySmall,
                     ),
-                  ),
-                  if (target > 50 || evolves)
-                    InfoButton(
-                      <String>[
-                        if (target > 50)
-                          'Niveau 51 : bonus de meilleur ami, sans coût.',
-                        if (evolves)
-                          'Sans le coût d\'évolution en ${species.nameFr}.',
-                      ].join('\n'),
-                      key: const ValueKey<String>('info-cost'),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 4,
+                      children: <Widget>[
+                        _CostItem(
+                          icon: Icons.auto_awesome,
+                          valueKey: 'cost-stardust',
+                          value: cost.stardust,
+                          label: 'poussières',
+                        ),
+                        _CostItem(
+                          icon: Icons.circle,
+                          valueKey: 'cost-candy',
+                          value: cost.candy,
+                          label: 'bonbons',
+                        ),
+                        if (cost.xlCandy > 0)
+                          _CostItem(
+                            icon: Icons.hexagon,
+                            valueKey: 'cost-xl',
+                            value: cost.xlCandy,
+                            label: 'bonbons L',
+                          ),
+                      ],
                     ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 14,
-                runSpacing: 4,
-                children: <Widget>[
-                  _CostItem(
-                    icon: Icons.auto_awesome,
-                    valueKey: 'cost-stardust',
-                    value: cost.stardust,
-                    label: 'poussières',
-                  ),
-                  _CostItem(
-                    icon: Icons.circle,
-                    valueKey: 'cost-candy',
-                    value: cost.candy,
-                    label: 'bonbons',
-                  ),
-                  if (cost.xlCandy > 0)
-                    _CostItem(
-                      icon: Icons.hexagon,
-                      valueKey: 'cost-xl',
-                      value: cost.xlCandy,
-                      label: 'bonbons L',
-                    ),
-                ],
-              ),
-            ],
           ],
         ),
       ),

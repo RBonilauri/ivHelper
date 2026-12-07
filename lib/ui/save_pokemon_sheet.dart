@@ -47,7 +47,20 @@ class SavePokemonSheet extends StatefulWidget {
     this.metaMoves,
     this.megaForms = const <Species>[],
     this.initialMega,
+    this.initialShadow = ShadowState.none,
+    this.initialLucky = false,
+    this.initialSize = PokeSize.none,
   });
+
+  /// Obscur ou purifié coché au départ (nouvelle entrée : lu sur la fiche ou
+  /// coché dans la pastille).
+  final ShadowState initialShadow;
+
+  /// Chanceux coché au départ (nouvelle entrée).
+  final bool initialLucky;
+
+  /// Taille cochée au départ (nouvelle entrée).
+  final PokeSize initialSize;
 
   /// Méga-évolutions de l'espèce, proposées comme forme jouée dans les
   /// ligues méga (vide : rubrique absente).
@@ -92,9 +105,10 @@ class _SavePokemonSheetState extends State<SavePokemonSheet> {
   late String? _fast = widget.initial?.fastMove;
   late String? _charged1 = widget.initial?.chargedMove1;
   late String? _charged2 = widget.initial?.chargedMove2;
-  late ShadowState _shadow = widget.initial?.shadow ?? ShadowState.none;
-  late PokeSize _size = widget.initial?.size ?? PokeSize.none;
-  late bool _lucky = widget.initial?.lucky ?? false;
+  late ShadowState _shadow = widget.initial?.shadow ?? widget.initialShadow;
+  late PokeSize _size = widget.initial?.size ?? widget.initialSize;
+  late bool _lucky = widget.initial?.lucky ??
+      (widget.initialLucky && widget.initialShadow != ShadowState.shadow);
   late bool _shiny = widget.initial?.shiny ?? false;
   late bool _costume = widget.initial?.costume ?? false;
   /// Formes méga cochées (plusieurs possibles : Méga-Dracaufeu X et Y).

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ivhelper/core/collection.dart';
 import 'package:ivhelper/core/poke_type.dart';
 import 'package:ivhelper/core/screen_reading.dart';
 import 'package:ivhelper/core/species_repository.dart';
@@ -168,6 +169,48 @@ void main() {
     expect(shadow.shadow, isTrue);
     expect(shadow.lucky, isFalse);
     expect(parseScreenText(const <OcrLine>[]).lucky, isFalse);
+  });
+
+  test('purifié (Retour), obscur (Frustration) et taille lus sur la fiche',
+      () {
+    final purified = parseScreenText(const <OcrLine>[
+      OcrLine('Retour', 100, 1700, 300, 1740),
+      OcrLine('35', 900, 1700, 960, 1740),
+    ]);
+    expect(purified.purified, isTrue);
+    expect(purified.shadow, isFalse);
+    final frustration = parseScreenText(const <OcrLine>[
+      OcrLine('Frustration 10', 100, 1700, 400, 1740),
+    ]);
+    expect(frustration.shadow, isTrue);
+    expect(frustration.purified, isFalse);
+    // Une phrase qui contient « retour » ne compte pas.
+    expect(
+      parseScreenText(const <OcrLine>[
+        OcrLine('Retour au menu principal', 100, 1700, 600, 1740),
+      ]).purified,
+      isFalse,
+    );
+    // Taille à côté du poids ou de la taille ; pas les bonbons XL.
+    expect(
+      parseScreenText(const <OcrLine>[
+        OcrLine('BONBONS XL NOSFERAPTI', 100, 1200, 600, 1240),
+      ]).size,
+      PokeSize.none,
+    );
+    for (final (text, size) in <(String, PokeSize)>[
+      ('7,58 kg XXL', PokeSize.xxl),
+      ('XL', PokeSize.xl),
+      ('0,61 m XS', PokeSize.xs),
+      ('XXS', PokeSize.xxs),
+    ]) {
+      expect(
+        parseScreenText(<OcrLine>[OcrLine(text, 100, 1000, 400, 1040)]).size,
+        size,
+        reason: text,
+      );
+    }
+    expect(parseScreenText(const <OcrLine>[]).size, PokeSize.none);
   });
 
   test('une méga-évolution n\'est jamais reconnue sur une fiche', () {

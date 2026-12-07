@@ -308,7 +308,8 @@ void main() {
     expect(find.text('Pas de méta en ligue Mini'), findsOneWidget);
   });
 
-  testWidgets('compteurs d\'énergie des attaques de la méta', (tester) async {
+  testWidgets('ni compteurs d\'énergie ni durées ; PC visés si amélioration',
+      (tester) async {
     tester.view.physicalSize = const Size(900, 2600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -355,11 +356,108 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('cell-Nostenfer-great')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('energy-counts')), findsNothing);
+    expect(find.textContaining('Calcination'), findsNothing);
+    final cp = rankIv(_crobat.base, const Iv(0, 13, 10), maxLevel: 50)
+        .great
+        .mine
+        .cp;
     expect(
-      tester
-          .widget<Text>(find.byKey(const ValueKey<String>('energy-counts')))
-          .data,
-      'Calcination → Rapace 3 · 3 · 3',
+      tester.widget<Text>(find.byKey(const ValueKey<String>('target-cp'))).data,
+      'PC visés : ${formatGrouped(cp)}',
+    );
+  });
+
+  testWidgets('chanceux, purifié et taille lus ou cochés : repris à '
+      'l\'enregistrement', (tester) async {
+    tester.view.physicalSize = const Size(900, 2800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = SpeciesRepository(const <Species>[_zubat, _golbat, _crobat]);
+    await tester.pumpWidget(
+      OverlayApp(
+        repository: repo,
+        moves: MoveBook(const <Move>[]),
+        settings: SettingsController(MemorySettingsStore()),
+        window: FakeOverlayWindow(),
+        scanner: FakeScreenScanner(
+          ScanResult(
+            species: _zubat,
+            family: repo.familyOf(_zubat),
+            iv: const Iv(0, 13, 10),
+            text: const ScreenText(
+              cp: 24,
+              hpMax: 21,
+              lucky: true,
+              purified: true,
+              size: PokeSize.xxl,
+            ),
+            level: 2,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('overlay-bubble')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('cell-Nostenfer-great')));
+    await tester.pumpAndSettle();
+    // Lus à l'écran : cochés dans la pastille.
+    expect(
+      tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Purifié')).selected,
+      isTrue,
+    );
+    expect(
+      tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Chanceux')).selected,
+      isTrue,
+    );
+    final xxl = find.byKey(const ValueKey<String>('overlay-size-xxl'));
+    expect(tester.widget<ChoiceChip>(xxl).selected, isTrue);
+
+    Future<void> openSave() async {
+      final save = find.textContaining('Enregistrer Nostenfer');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+    }
+
+    // Repris dans le menu d'enregistrement.
+    await openSave();
+    expect(
+      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Purifié')).selected,
+      isTrue,
+    );
+    expect(
+      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'XXL').last).selected,
+      isTrue,
+    );
+    expect(
+      tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Chanceux').last).selected,
+      isTrue,
+    );
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    // Cochés à la main dans la pastille : repris aussi.
+    await tester.ensureVisible(find.widgetWithText(FilterChip, 'Obscur'));
+    await tester.tap(find.widgetWithText(FilterChip, 'Obscur'));
+    await tester.pumpAndSettle();
+    final xs = find.byKey(const ValueKey<String>('overlay-size-xs'));
+    await tester.ensureVisible(xs);
+    await tester.tap(xs);
+    await tester.pumpAndSettle();
+    await openSave();
+    expect(
+      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Obscur')).selected,
+      isTrue,
+    );
+    expect(
+      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'XS').last).selected,
+      isTrue,
+    );
+    // Obscur : jamais chanceux.
+    expect(
+      tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Chanceux').last).selected,
+      isFalse,
     );
   });
 
