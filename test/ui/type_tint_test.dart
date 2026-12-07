@@ -109,4 +109,10 @@ void main() {
       findsNothing,
     );
   });
+
+  test('Roche : un pictogramme bien distinct de celui du Sol', () {
+    expect(typeIcons[PokeType.rock], Icons.diamond);
+    expect(typeIcons[PokeType.ground], Icons.terrain);
+    expect(typeIcons.values.toSet(), hasLength(PokeType.values.length));
+  });
 }
