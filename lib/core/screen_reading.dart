@@ -187,6 +187,12 @@ ScreenText parseScreenText(List<OcrLine> input) {
   final pvLabels = <OcrLine>[];
   var lucky = false;
   var shadow = false;
+  var purified = false;
+  var size = PokeSize.none;
+  // Nom d'attaque seul sur sa ligne, puissance éventuelle à la suite.
+  final retour = RegExp(r'^retour\s*\d*$');
+  final frustration = RegExp(r'^frustration\s*\d*$');
+  final sizeWord = RegExp(r'(?<![A-Za-z])(XXS|XS|XL|XXL)(?![A-Za-z])');
 
   final cpPattern = RegExp(r'^\s*[PC][CP]?\s*(\d{1,5})\s*$', caseSensitive: false);
   final hpPattern = RegExp(r'(\d{1,4})\s*/\s*(\d{1,4})\s*P\s*V', caseSensitive: false);
@@ -207,7 +213,17 @@ ScreenText parseScreenText(List<OcrLine> input) {
     if (norm == 'defense') defense = line;
     if (norm == 'pv') pvLabels.add(line);
     if (norm.contains('chanceux')) lucky = true;
-    if (norm == 'purifier') shadow = true;
+    if (norm == 'purifier' || frustration.hasMatch(norm)) shadow = true;
+    if (retour.hasMatch(norm)) purified = true;
+    if (size == PokeSize.none && !norm.contains('bonbon')) {
+      final m = sizeWord.firstMatch(text);
+      if (m != null) {
+        size = PokeSize.values.firstWhere(
+          (s) => s.label == m.group(1),
+          orElse: () => PokeSize.none,
+        );
+      }
+    }
 
     final words = RegExp(r"[A-Za-zÀ-ÿ'’]+")
         .allMatches(text)
@@ -251,6 +267,8 @@ ScreenText parseScreenText(List<OcrLine> input) {
     hpLabel: hpLabel,
     lucky: lucky,
     shadow: shadow,
+    purified: purified && !shadow,
+    size: size,
   );
 }
 
