@@ -929,4 +929,47 @@ void main() {
       );
     });
   });
+
+  test('style défensif : moins d\'adversaires qui battent deux membres', () {
+    MetaEntry neutral(int rank, String name) => _opp(
+          rank,
+          name,
+          <PokeType>[PokeType.normal],
+          <PokeType>[PokeType.normal],
+        );
+    final foes = <MetaEntry>[
+      neutral(1, 'Un'),
+      neutral(2, 'Deux'),
+      neutral(3, 'Trois'),
+      neutral(4, 'Quatre'),
+    ];
+    TeamCandidate member(String id, List<String> beats, List<String> loses) =>
+        _c(id, id, PokeType.normal, beats: beats, losesTo: loses);
+    final candidates = <TeamCandidate>[
+      // Offensifs : battent deux adversaires, perdent contre les autres.
+      member('A', <String>['Un', 'Deux'], <String>['Trois', 'Quatre']),
+      member('B', <String>['Trois', 'Quatre'], <String>['Un', 'Deux']),
+      member('C', <String>['Un', 'Trois'], <String>['Deux', 'Quatre']),
+      // Défensifs : ne perdent contre personne, battent peu.
+      member('D', <String>['Un'], const <String>[]),
+      member('E', <String>['Deux'], const <String>[]),
+      member('F', <String>['Trois'], const <String>[]),
+    ];
+    final offense = bestTeams(candidates, foes, count: 1).single;
+    expect(
+      <String>{for (final m in offense.members) m.id},
+      <String>{'A', 'B', 'C'},
+    );
+    // Deux et Quatre battent chacun deux membres de A, B, C.
+    expect(offense.exposed, 2);
+    expect(offense.style, TeamStyle.offense);
+
+    final defense =
+        bestTeams(candidates, foes, count: 1, style: TeamStyle.defense).single;
+    expect(defense.style, TeamStyle.defense);
+    expect(defense.exposed, 0);
+    final ids = <String>{for (final m in defense.members) m.id};
+    expect(ids.containsAll(<String>{'D', 'E'}), isTrue);
+    expect(defense.coverage, 1.0);
+  });
 }
