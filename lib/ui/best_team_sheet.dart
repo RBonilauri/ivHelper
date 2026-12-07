@@ -81,6 +81,10 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
   /// Pokémon imposés (clés [TeamCandidate.key]), par ligue.
   final Map<MetaLeague, List<String>> _imposed = <MetaLeague, List<String>>{};
 
+  /// Pokémon exclus par ligue (clés [TeamCandidate.key]), sans limite : leur
+  /// espèce n'est jamais proposée.
+  final Map<MetaLeague, List<String>> _excluded = <MetaLeague, List<String>>{};
+
   /// Candidats et adversaires déjà préparés, par méta et ligue.
   final Map<String, List<TeamCandidate>> _candidates =
       <String, List<TeamCandidate>>{};
@@ -116,17 +120,33 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
     ];
   }
 
+  /// Exclus de [board] encore présents dans [candidates].
+  List<TeamCandidate> _excludedOf(
+    MetaLeague board,
+    List<TeamCandidate> candidates,
+  ) {
+    final keys = _excluded[board] ?? const <String>[];
+    return <TeamCandidate>[
+      for (final k in keys)
+        for (final c in candidates)
+          if (c.key == k) c,
+    ];
+  }
+
   List<TeamProposal> _proposals(
     MetaSnapshot data,
     MetaLeague board,
     List<TeamCandidate> candidates,
     List<TeamCandidate> imposed,
+    List<TeamCandidate> excludedList,
   ) {
     final keys = <String>[for (final c in imposed) c.key];
+    final excluded = <String>[for (final c in excludedList) c.key];
     final top = _top;
     final style = _style;
     return _cache.putIfAbsent(
-        '${data.updated}|${board.key}|$top|${style.name}|${keys.join(',')}',
+        '${data.updated}|${board.key}|$top|${style.name}|${keys.join(',')}'
+        '|${excluded.join(',')}',
         () {
       final opponents = data.leagues[board] ?? const <MetaEntry>[];
       final foes = opponents.take(top).toList();
@@ -143,6 +163,7 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
         top: top,
         opponentFighters: fighters,
         imposed: keys.toSet(),
+        excluded: excluded.toSet(),
         style: style,
       );
     });
@@ -151,12 +172,14 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
   Future<void> _addImposed(
     List<TeamCandidate> candidates,
     List<TeamCandidate> imposed,
+    List<TeamCandidate> excluded,
   ) async {
     final available = <TeamCandidate>[
       for (final c in candidates)
         if (!imposed.any(
-          (i) => i.species == c.species || i.id == c.id,
-        ))
+              (i) => i.species == c.species || i.id == c.id,
+            ) &&
+            !excluded.any((e) => _sameForm(e, c)))
           c,
     ]..sort((a, b) {
         final byName =
@@ -174,6 +197,54 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
       _imposed[widget.board] = <String>[
         for (final c in imposed) c.key,
         key,
+      ];
+    });
+  }
+
+  /// Exclure une espèce : une ligne par espèce et état obscur (son meilleur
+  /// exemplaire), sans les imposés ni les déjà exclus.
+  Future<void> _addExcluded(
+    List<TeamCandidate> candidates,
+    List<TeamCandidate> imposed,
+    List<TeamCandidate> excluded,
+  ) async {
+    final byForm = <String, TeamCandidate>{};
+    for (final c in candidates) {
+      if (imposed.any((i) => _sameForm(i, c))) continue;
+      if (excluded.any((e) => _sameForm(e, c))) continue;
+      final form = '${c.species}|${c.shadow}';
+      final kept = byForm[form];
+      if (kept == null || c.ivRank < kept.ivRank) byForm[form] = c;
+    }
+    final available = byForm.values.toList()
+      ..sort((a, b) {
+        final byName =
+            normalizeName(a.species).compareTo(normalizeName(b.species));
+        if (byName != 0) return byName;
+        return a.shadow == b.shadow ? 0 : (a.shadow ? 1 : -1);
+      });
+    final key = await showDialog<String>(
+      context: context,
+      builder: (context) => _ImposePicker(
+        candidates: available,
+        title: 'Exclure un Pokémon',
+        keyPrefix: 'best-exclude-pick',
+      ),
+    );
+    if (key == null || !mounted) return;
+    setState(() {
+      _excluded[widget.board] = <String>[
+        for (final c in excluded) c.key,
+        key,
+      ];
+    });
+  }
+
+  void _removeExcluded(List<TeamCandidate> excluded, TeamCandidate gone) {
+    setState(() {
+      _excluded[widget.board] = <String>[
+        for (final c in excluded)
+          if (c.key != gone.key) c.key,
       ];
     });
   }
@@ -198,9 +269,10 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
             ? const <TeamCandidate>[]
             : _candidatesOf(data, widget.board);
         final imposed = _imposedOf(widget.board, candidates);
+        final excluded = _excludedOf(widget.board, candidates);
         final proposals = data == null
             ? const <TeamProposal>[]
-            : _proposals(data, widget.board, candidates, imposed);
+            : _proposals(data, widget.board, candidates, imposed, excluded);
         final imposedKeys = <String>{for (final c in imposed) c.key};
         // Toute la feuille défile d'un bloc : les puces du haut ne prennent
         // jamais la place des équipes.
@@ -317,8 +389,29 @@ class _BestTeamSheetState extends State<BestTeamSheet> {
                               ? 'Imposer un Pokémon'
                               : 'En imposer un autre',
                         ),
-                        onPressed: () => _addImposed(candidates, imposed),
+                        onPressed: () =>
+                            _addImposed(candidates, imposed, excluded),
                       ),
+                    for (final c in excluded)
+                      InputChip(
+                        key: ValueKey<String>('best-excluded-${c.key}'),
+                        avatar: const Icon(Icons.block, size: 18),
+                        label: Text(_displayName(c)),
+                        deleteIcon: const Icon(Icons.close, size: 18),
+                        deleteButtonTooltipMessage: 'Ne plus exclure',
+                        onDeleted: () => _removeExcluded(excluded, c),
+                      ),
+                    ActionChip(
+                      key: const ValueKey<String>('best-exclude-add'),
+                      avatar: const Icon(Icons.block, size: 18),
+                      label: Text(
+                        excluded.isEmpty
+                            ? 'Exclure un Pokémon'
+                            : 'En exclure un autre',
+                      ),
+                      onPressed: () =>
+                          _addExcluded(candidates, imposed, excluded),
+                    ),
                   ],
                 ),
               ),
@@ -567,16 +660,30 @@ class _MemberLine extends StatelessWidget {
   }
 }
 
+/// Vrai si [a] et [b] sont la même espèce sous le même état obscur.
+bool _sameForm(TeamCandidate a, TeamCandidate b) =>
+    a.species == b.species && a.shadow == b.shadow;
+
 /// Nom affiché d'un candidat, avec « (Obscur) ».
 String _displayName(TeamCandidate c) =>
     c.shadow ? '${c.species} (Obscur)' : c.species;
 
-/// Choix d'un Pokémon à imposer parmi [candidates], avec recherche par nom ;
-/// renvoie sa clé.
+/// Choix d'un Pokémon à imposer (ou à exclure) parmi [candidates], avec
+/// recherche par nom ; renvoie sa clé.
 class _ImposePicker extends StatefulWidget {
-  const _ImposePicker({required this.candidates});
+  const _ImposePicker({
+    required this.candidates,
+    this.title = 'Imposer un Pokémon',
+    this.keyPrefix = 'best-impose-pick',
+  });
 
   final List<TeamCandidate> candidates;
+
+  /// Titre de la fenêtre.
+  final String title;
+
+  /// Préfixe des clés des lignes.
+  final String keyPrefix;
 
   @override
   State<_ImposePicker> createState() => _ImposePickerState();
@@ -594,7 +701,7 @@ class _ImposePickerState extends State<_ImposePicker> {
         if (q.isEmpty || normalizeName(c.species).contains(q)) c,
     ];
     return AlertDialog(
-      title: const Text('Imposer un Pokémon'),
+      title: Text(widget.title),
       contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       content: SizedBox(
         width: double.maxFinite,
@@ -623,7 +730,7 @@ class _ImposePickerState extends State<_ImposePicker> {
                         final c = shown[i];
                         final rank = c.metaRank;
                         return ListTile(
-                          key: ValueKey<String>('best-impose-pick-${c.key}'),
+                          key: ValueKey<String>('${widget.keyPrefix}-${c.key}'),
                           contentPadding: EdgeInsets.zero,
                           dense: true,
                           leading: Row(

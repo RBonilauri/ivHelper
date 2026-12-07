@@ -973,4 +973,44 @@ void main() {
     expect(ids.intersection(<String>{'D', 'E', 'F'}), isNotEmpty);
     expect(defense.coverage, 1.0);
   });
+
+  test('exclus : l\'espèce entière disparaît, sauf si elle est imposée', () {
+    final candidates = <TeamCandidate>[
+      _c('a', 'Aligatueur', PokeType.water, score: 90),
+      _c('a2', 'Aligatueur', PokeType.water, score: 90, ivRank: 7),
+      _c('b', 'Simiabraz', PokeType.fire, score: 80),
+      _c('c', 'Élekable', PokeType.electric, score: 70),
+      _c('d', 'Florizarre', PokeType.grass, score: 40),
+    ];
+    final teams = bestTeams(
+      candidates,
+      _meta,
+      excluded: <String>{'a|Aligatueur'},
+    );
+    expect(teams, hasLength(1));
+    expect(
+      <String>{for (final m in teams.single.members) m.species},
+      <String>{'Simiabraz', 'Élekable', 'Florizarre'},
+    );
+    // Plus que deux espèces : rien à proposer.
+    expect(
+      bestTeams(
+        candidates,
+        _meta,
+        excluded: <String>{'a|Aligatueur', 'b|Simiabraz'},
+      ),
+      isEmpty,
+    );
+    // Imposé et exclu à la fois : l'imposé l'emporte.
+    final forced = bestTeams(
+      candidates,
+      _meta,
+      imposed: <String>{'a|Aligatueur'},
+      excluded: <String>{'a|Aligatueur'},
+    );
+    expect(forced, isNotEmpty);
+    for (final t in forced) {
+      expect(<String>[for (final m in t.members) m.id], contains('a'));
+    }
+  });
 }
