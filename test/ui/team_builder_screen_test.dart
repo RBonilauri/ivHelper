@@ -186,6 +186,11 @@ void main() {
       isTrue,
     );
     expect(find.byKey(const ValueKey<String>('best-exposed-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('best-plan-0')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey<String>('best-plan-0'))).data,
+      startsWith('Ouverture : bat '),
+    );
     await tester.tap(find.byKey(const ValueKey<String>('best-style-defense')));
     await tester.pumpAndSettle();
     expect(

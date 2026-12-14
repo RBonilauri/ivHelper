@@ -90,12 +90,47 @@ enum TeamStyle {
   final String label;
 }
 
+/// Plan de jeu d'une équipe.
+class GamePlan {
+  /// Crée un plan.
+  const GamePlan({
+    this.leadWins = 0,
+    this.leadTotal = 0,
+    this.switchSaves = 0,
+    this.switchNeeded = 0,
+    this.closerWins = 0,
+    this.closerTotal = 0,
+  });
+
+  /// Ouvreurs adverses battus par l'ouvreur.
+  final int leadWins;
+
+  /// Ouvreurs adverses pris en compte.
+  final int leadTotal;
+
+  /// Ouvreurs adverses qui battent l'ouvreur et que le relais bat.
+  final int switchSaves;
+
+  /// Ouvreurs adverses qui battent l'ouvreur.
+  final int switchNeeded;
+
+  /// Finisseurs adverses battus par le finisseur.
+  final int closerWins;
+
+  /// Finisseurs adverses pris en compte.
+  final int closerTotal;
+
+  /// Note de 0 à 1.
+  double get score => 0;
+}
+
 /// Équipe de trois proposée et ce qu'elle couvre du haut de la méta.
 class TeamProposal {
   /// Crée une proposition.
   const TeamProposal({
     this.style = TeamStyle.offense,
     this.exposed = 0,
+    this.plan = const GamePlan(),
     required this.members,
     required this.coverage,
     required this.covered,
@@ -112,6 +147,9 @@ class TeamProposal {
 
   /// Adversaires qui battent au moins deux membres.
   final int exposed;
+
+  /// Plan de jeu : ouverture, relais et fin de partie.
+  final GamePlan plan;
 
   /// Répartition des membres en ouvreur, relais et finisseur.
   final RoleAssignment roles;
@@ -219,6 +257,7 @@ List<TeamProposal> bestTeams(
   Set<String> imposed = const <String>{},
   Set<String> excluded = const <String>{},
   TeamStyle style = TeamStyle.offense,
+  int planSize = 10,
 }) {
   final foes = opponents.take(top).toList();
   final n = foes.length;
