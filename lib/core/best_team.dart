@@ -120,8 +120,16 @@ class GamePlan {
   /// Finisseurs adverses pris en compte.
   final int closerTotal;
 
-  /// Note de 0 à 1.
-  double get score => 0;
+  /// Note de 0 à 1 : moyenne de la part d'ouvreurs battus, de la part
+  /// d'ouvreurs gênants rattrapés par le relais (1 s'il n'y en a aucun) et de
+  /// la part de finisseurs battus ; 0 sans adversaire.
+  double get score {
+    if (leadTotal == 0 && closerTotal == 0) return 0;
+    final lead = leadTotal == 0 ? 0.0 : leadWins / leadTotal;
+    final saves = switchNeeded == 0 ? 1.0 : switchSaves / switchNeeded;
+    final close = closerTotal == 0 ? 0.0 : closerWins / closerTotal;
+    return (lead + saves + close) / 3;
+  }
 }
 
 /// Équipe de trois proposée et ce qu'elle couvre du haut de la méta.
@@ -365,6 +373,67 @@ List<TeamProposal> bestTeams(
   }
   pool.sort();
 
+  // Plan de jeu (1.3.16) : les [planSize] meilleurs ouvreurs et finisseurs
+  // adverses selon leurs notes de rôle PvPoke (sinon les premiers de la
+  // méta). L'ouvreur les affronte avec 2 boucliers de chaque côté, le
+  // finisseur sans bouclier ; sans duel possible, [counters].
+  List<int> topBy(PokemonRole role) {
+    final order = <int>[for (var i = 0; i < n; i++) i]
+      ..sort((a, b) {
+        final ra = foes[a].roles?.of(role) ?? -1;
+        final rb = foes[b].roles?.of(role) ?? -1;
+        final byRole = rb.compareTo(ra);
+        return byRole != 0 ? byRole : a.compareTo(b);
+      });
+    return order.take(planSize).toList();
+  }
+
+  final leadFoes = topBy(PokemonRole.lead);
+  final closerFoes = topBy(PokemonRole.closer);
+  bool fightWins(TeamCandidate c, int i, int shields) {
+    final mine = c.fighter;
+    final theirs = opponentFighters != null && i < opponentFighters.length
+        ? opponentFighters[i]
+        : null;
+    if (mine != null && theirs != null) {
+      return duel(mine, theirs, shields: shields) == DuelOutcome.win;
+    }
+    return counters(c, foes[i]);
+  }
+
+  final leadWins = <int, List<bool>>{
+    for (final k in pool)
+      k: <bool>[for (final i in leadFoes) fightWins(unique[k], i, 2)],
+  };
+  final closerWins = <int, List<bool>>{
+    for (final k in pool)
+      k: <bool>[for (final i in closerFoes) fightWins(unique[k], i, 0)],
+  };
+  GamePlan planOf(List<int> idx, RoleAssignment roles) {
+    final lead = idx[roles.lead];
+    final switcher = idx[roles.switcher];
+    final closer = idx[roles.closer];
+    var won = 0;
+    var needed = 0;
+    var saved = 0;
+    for (var j = 0; j < leadFoes.length; j++) {
+      if (leadWins[lead]![j]) {
+        won++;
+      } else {
+        needed++;
+        if (masks[switcher][leadFoes[j]]) saved++;
+      }
+    }
+    return GamePlan(
+      leadWins: won,
+      leadTotal: leadFoes.length,
+      switchSaves: saved,
+      switchNeeded: needed,
+      closerWins: closerWins[closer]!.where((w) => w).length,
+      closerTotal: closerFoes.length,
+    );
+  }
+
   final scored = <_Scored>[];
   for (var x = 0; x < pool.length; x++) {
     for (var y = x + 1; y < pool.length; y++) {
@@ -423,7 +492,9 @@ List<TeamProposal> bestTeams(
         final strength =
             team.fold<double>(0, (a, c) => a + (c.metaScore ?? 0)) / 300;
         final roles = assignRoles(<RoleScores?>[for (final c in team) c.roles]);
-        final score = style == TeamStyle.defense
+        final plan = planOf(idx, roles);
+        final score = _planWeight * plan.score +
+            (style == TeamStyle.defense
             ? _defSafetyWeight * safety +
                 _defResilienceWeight * resilience +
                 _defCoverageWeight * coverage +
@@ -435,7 +506,7 @@ List<TeamProposal> bestTeams(
                 _strengthWeight * strength +
                 _rolesWeight * roles.fit +
                 _depthWeight * depth -
-                _sharedWeight * penalty;
+                _sharedWeight * penalty);
         scored.add(
           _Scored(
             team,
@@ -448,6 +519,7 @@ List<TeamProposal> bestTeams(
             shared,
             roles,
             exposedMask.where((e) => e).length,
+            plan,
           ),
         );
       }
@@ -465,6 +537,7 @@ List<TeamProposal> bestTeams(
       TeamProposal(
         style: style,
         exposed: s.exposed,
+        plan: s.plan,
         members: s.team,
         coverage: s.coverage,
         covered: s.covered.where((c) => c).length,
@@ -498,6 +571,7 @@ class _Scored {
     this.shared,
     this.roles,
     this.exposed,
+    this.plan,
   );
 
   final List<TeamCandidate> team;
@@ -510,6 +584,7 @@ class _Scored {
   final List<PokeType> shared;
   final RoleAssignment roles;
   final int exposed;
+  final GamePlan plan;
 }
 
 /// Résultat d'un candidat contre un adversaire : le contre-t-il ([wins],
@@ -605,6 +680,9 @@ const double _defCoverageWeight = 0.15;
 const double _defStrengthWeight = 0.15;
 const double _defRolesWeight = 0.15;
 const double _defSharedWeight = 0.2;
+
+/// Poids du plan de jeu ([GamePlan.score]), dans les deux styles.
+const double _planWeight = 0.1;
 
 /// Méta correspondant à [league], ou `null` (pas de méta en ligue Mini).
 MetaLeague? metaLeagueOf(League league) => switch (league) {

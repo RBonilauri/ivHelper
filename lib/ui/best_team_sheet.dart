@@ -452,6 +452,16 @@ class _Message extends StatelessWidget {
       );
 }
 
+/// Ligne du plan de jeu d'une carte : « Ouverture : bat 7/10 ouvreurs ·
+/// relais : rattrape 2/3 · fin : bat 6/10 finisseurs ».
+String gamePlanLine(GamePlan plan) {
+  final relay = plan.switchNeeded == 0
+      ? 'relais : rien à rattraper'
+      : 'relais : rattrape ${plan.switchSaves}/${plan.switchNeeded}';
+  return 'Ouverture : bat ${plan.leadWins}/${plan.leadTotal} ouvreurs · '
+      '$relay · fin : bat ${plan.closerWins}/${plan.closerTotal} finisseurs';
+}
+
 /// Les deux styles d'équipe, dans le « i » à côté de leurs puces.
 const String bestTeamStyles =
     'Offensive : les équipes qui battent le plus d\'adversaires du haut de '
@@ -478,7 +488,13 @@ const String bestTeamRanking =
     'deux de tes membres), 20 % pour la tenue (note moyenne des trois '
     'membres contre chaque adversaire), 15 % pour la couverture, 15 % pour '
     'la force, 15 % pour les rôles, et jusqu\'à 20 % de moins pour une '
-    'faiblesse partagée.';
+    'faiblesse partagée.\n\n'
+    'Dans les deux styles, 10 % de plus pour le plan de jeu : ton ouvreur '
+    'contre les 10 meilleurs ouvreurs de la méta (2 boucliers chacun), ton '
+    'relais contre les ouvreurs qui battent ton ouvreur (il doit les battre '
+    'pour changer sans risque), ton finisseur contre les 10 meilleurs '
+    'finisseurs (sans bouclier). Les meilleurs ouvreurs et finisseurs sont '
+    'ceux que PvPoke note le mieux dans ces rôles.';
 
 class _ProposalCard extends StatelessWidget {
   const _ProposalCard({
@@ -533,6 +549,11 @@ class _ProposalCard extends StatelessWidget {
               style: theme.textTheme.bodySmall?.copyWith(
                 color: p.exposed == 0 ? null : theme.colorScheme.error,
               ),
+            ),
+            Text(
+              gamePlanLine(p.plan),
+              key: ValueKey<String>('best-plan-$index'),
+              style: theme.textTheme.bodySmall,
             ),
             Text(
               'Marge moyenne : ${(p.margin * 1000).round()} / 1000',
