@@ -1013,4 +1013,68 @@ void main() {
       expect(<String>[for (final m in t.members) m.id], contains('a'));
     }
   });
+
+  test('plan de jeu : ouverture, relais sûr et fin de partie', () {
+    // Notes de rôle dans l'ordre PvPoke : ouvreur, finisseur, relais, …
+    RoleScores roles({double lead = 10, double closer = 10, double sw = 10}) =>
+        RoleScores(<double>[lead, closer, sw, 10, 10, 10]);
+    MetaEntry foe(int rank, String name, RoleScores r) => MetaEntry(
+          rank: rank,
+          name: name,
+          species: name,
+          shadow: false,
+          types: const <PokeType>[PokeType.normal],
+          score: 90,
+          fast: _m(PokeType.normal),
+          charged: <MetaMove>[_m(PokeType.normal)],
+          bestMatchups: const <String>[],
+          worstMatchups: const <String>[],
+          roles: r,
+        );
+    final foes = <MetaEntry>[
+      foe(1, 'Ouvreur1', roles(lead: 95)),
+      foe(2, 'Ouvreur2', roles(lead: 90)),
+      foe(3, 'Fin1', roles(closer: 95)),
+      foe(4, 'Fin2', roles(closer: 90)),
+    ];
+    TeamCandidate member(String id, RoleScores r, List<String> beats) =>
+        TeamCandidate(
+          id: id,
+          species: id,
+          shadow: false,
+          types: const <PokeType>[PokeType.normal],
+          moveTypes: const <PokeType>[PokeType.normal],
+          ivRank: 1,
+          beats: beats,
+          losesTo: const <String>[],
+          roles: r,
+        );
+    final team = <TeamCandidate>[
+      member('A', roles(lead: 90), <String>['Ouvreur1']),
+      member('B', roles(sw: 90), <String>['Ouvreur2']),
+      member('C', roles(closer: 90), <String>['Fin1', 'Fin2']),
+    ];
+    final p = bestTeams(team, foes, planSize: 2).single;
+    expect(<String>[for (final m in p.positions) m.id], <String>['A', 'B', 'C']);
+    final plan = p.plan;
+    // A bat un des deux meilleurs ouvreurs ; B rattrape l'autre.
+    expect(plan.leadWins, 1);
+    expect(plan.leadTotal, 2);
+    expect(plan.switchSaves, 1);
+    expect(plan.switchNeeded, 1);
+    // C bat les deux meilleurs finisseurs.
+    expect(plan.closerWins, 2);
+    expect(plan.closerTotal, 2);
+    expect(plan.score, closeTo((0.5 + 1 + 1) / 3, 1e-9));
+
+    // Relais qui ne rattrape rien.
+    final weak = bestTeams(<TeamCandidate>[
+      team[0],
+      member('B', roles(sw: 90), const <String>[]),
+      team[2],
+    ], foes, planSize: 2)
+        .single;
+    expect(weak.plan.switchSaves, 0);
+    expect(weak.plan.switchNeeded, 1);
+  });
 }
