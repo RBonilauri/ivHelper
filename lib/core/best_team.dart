@@ -493,7 +493,10 @@ List<TeamProposal> bestTeams(
             team.fold<double>(0, (a, c) => a + (c.metaScore ?? 0)) / 300;
         final roles = assignRoles(<RoleScores?>[for (final c in team) c.roles]);
         final plan = planOf(idx, roles);
-        final score = _planWeight * plan.score +
+        // Sans notes de rôle pour les trois, leurs places sont arbitraires :
+        // le plan est affiché mais ne compte pas.
+        final planCounts = team.every((c) => c.roles != null);
+        final score = (planCounts ? _planWeight * plan.score : 0) +
             (style == TeamStyle.defense
             ? _defSafetyWeight * safety +
                 _defResilienceWeight * resilience +

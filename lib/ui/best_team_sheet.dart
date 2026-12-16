@@ -494,7 +494,8 @@ const String bestTeamRanking =
     'relais contre les ouvreurs qui battent ton ouvreur (il doit les battre '
     'pour changer sans risque), ton finisseur contre les 10 meilleurs '
     'finisseurs (sans bouclier). Les meilleurs ouvreurs et finisseurs sont '
-    'ceux que PvPoke note le mieux dans ces rôles.';
+    'ceux que PvPoke note le mieux dans ces rôles. Le plan ne compte que '
+    'si tes trois Pokémon ont des notes de rôle PvPoke.';
 
 class _ProposalCard extends StatelessWidget {
   const _ProposalCard({
